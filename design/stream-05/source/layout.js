@@ -209,15 +209,19 @@ function draw(S,D){
   label(207,110,'VOL. '+v.id);
   const total=(v.rows||[]).reduce((n,a)=>n+a.mins,0);
   multiline(206,154,display(v),161,25,34,fore,'s',700,3);
-  text(207,248,v.count+' 篇  ·  '+total+' 分钟',13,muted);
+  text(207,248,v.count+' 篇'+(total?'  ·  '+total+' 分钟':''),13,muted);
   if(v.coverImage){text(215,284,'查看原刊封面',13,muted);hit(210,259,154,40,'spread','查看原刊封面')}
   else {text(207,282,'本期主题',12,muted)}
   const tracks=(v.rows||[]).filter(a=>D.audio[a.id]);
   if(tracks.length)action(317,'播放全期  ·  '+tracks.length+' 篇有声','listenVol:'+v.id,true,'play');
-  else action(317,'从第一篇读起',v.rows?.length?'read:'+v.rows[0].id:'retry',true,'right');
+  else if(v.rows?.length)action(317,'从第一篇读起','read:'+v.rows[0].id,true,'right');
   section(429,'本期目录',tracks.length?'有声文章':'','listenVol:'+v.id,24);y=452;
   for(let [i,a] of (v.rows||[]).entries())y=item(a,y,i,'toc');
-  if(!v.rows?.length)y=absent(y,S.loading?'正在取回目录':'目录暂不可用','稍后可以重新加载本期。','home','retry','重新加载');y+=30
+  if(!v.rows?.length){
+   if(S.loading){center(y+35,'正在取回目录…',15,muted);y+=70}
+   else y=absent(y,'目录暂不可用','稍后可以重新加载本期。','home','retry','重新加载')
+  }
+  y+=30
  }
  if(p==='spread'){
   header('封面与封底',[['expand','zoom','放大或还原']]);
@@ -232,7 +236,10 @@ function draw(S,D){
  if(p==='reader'){
   const a=A[S.id];
   header('',[['Aa','settings','阅读设置'],[S.trad?'简':'繁','trad','切换简繁'],['bookmark','fav:'+S.id,'收藏'],['menu','menu','目录']]);
-  if(!a?.content)y=absent(155,S.loading?'文章载入中':'暂时无法阅读','请检查连接后重试。','home','retry','重新加载');
+  if(!a?.content){
+   if(S.loading){center(235,'文章载入中…',16,muted);y=350}
+   else y=absent(155,'暂时无法阅读','请检查连接后重试。','home','retry','重新加载')
+  }
   else{
    if(S.id==='welcome'){pic('church',0,73,390,214,'fill',76);y=300}
    else y=70;

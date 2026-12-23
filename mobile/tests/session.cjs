@@ -378,6 +378,36 @@ async function services(){
   assert(!other.S.online);assert.equal(other.S.mode,'clock');assert.equal(requests.length,0)
   assert(other.S.fav.includes('86:1_demo_s'))
  }
+ // Older volumes sometimes lack a traditional TOC and body. Keep the same
+ // canonical ID, and don't flash a retry action while awaiting the network.
+ for(const [platform,w] of [['iPhone',375],['Android',834],['Mac',1440]]){
+  const seen=[]
+  const archive=async(url,opts)=>{
+   const {query,variables:args}=JSON.parse(opts.body),op=query.split(/[ (]/)[1]
+   const v={id:args.v||86,subtitle:'溪水旁',count:1}
+   const doc={volume:v.id,id:v.id+':1_read_s',slug:'1_read_s',title:'正确解读',category:'刊首语',author:'编辑部'}
+   const missing=args.c==='traditional'
+   if(op==='Find')seen.push([args.c,args.q,args.offset])
+   const data={Issues:{latestVolume:86,volumes:[v,{...v,id:1}]},
+    Issue:{volume:v,articlesByVolume:missing?[]:[doc]},Recordings:{audioEpisodes:[]},
+    Read:{article:args.slug?.endsWith('_t')?null:{...doc,content:['我们祷告']}},
+    Find:{search:missing?{total:0,articles:[]}:{total:2,articles:[doc]}}}[op]
+   assert(data);return {ok:true,json:async()=>({data})}
+  }
+  const test={origin:'http://127.0.0.1:4000',fetch:archive,saved:{'stream05-preferences':JSON.stringify({trad:true,weatherSource:'clock'})}}
+  const {ctx,S,go,el}=await scenario(platform,w,844,test)
+  await wait();assert(S.online&&S.trad);assert.equal(S.vol,86)
+  go('issue',{vol:1});assert.doesNotMatch(el('content').innerHTML,/data-action="retry"/)
+  await wait();assert.match(el('content').innerHTML,/正確解讀/)
+  go('reader',{vol:1,id:'1:1_read_s'});await wait()
+  assert.match(el('content').innerHTML,/我們禱告/)
+  assert.equal(vm.runInContext('D.articles[S.id].slug',ctx),'1_read_s')
+  go('search',{query:'禱告'});await wait()
+  await vm.runInContext('find(false,true)',ctx)
+  assert.deepEqual(seen,[['traditional','禱告',0],['simplified','祷告',0],['simplified','祷告',1]])
+  assert.equal(S.query,'禱告');assert.equal(S.results.length,2)
+  console.log('PASS',platform,'traditional fallback · startup, missing issue, body, search, pagination')
+ }
  const failed=await scenario('iPhone',375,712,{origin:'http://127.0.0.1:4000',fetch:async()=>{throw Error('offline')}})
  await wait()
  assert.equal(failed.S.online,false);assert.equal(failed.S.vol,85);assert.equal(failed.S.mode,'clock')

@@ -70,6 +70,7 @@ function go(page,params={},mode='push'){
  if(page==='study'&&mode==='back')S.returnFromBible=['history','atlas','reader','player','notebook','meet'].includes(stack.at(-1)?.page)
  if(page==='home'&&mode!=='back'&&!params.vol)S.vol=D.volumes[0].id;
  if(page==='search'&&mode!=='back'&&!params.query){S.query='';S.limit=10;S.results=[]}
+ if(S.online&&['issue','reader'].includes(page))S.loading=true
  render(params.focusPhoto?'photo':params.scroll||0,page==='search'&&!S.query);
  if(page==='study'&&S.verse>1)view.scrollTop=Math.max(0,(measured.verseAt||0)-15);
  if(S.online)loadRoute(ver);if(page==='study')getVerses();if(page==='home')lastNotice=Date.now()
@@ -145,9 +146,21 @@ function cacheArticle(raw,requireBody=false){
  return a
 }
 const character=()=>S.trad?'traditional':'simplified';
+// A number of historical issues only have _s records in Atlas. Use the same
+// display conversion as the packaged reader, retaining the original source ID.
+async function issueForReader(v,c){
+ const issue=await gql('volume',{v,c})
+ if(c!=='traditional'||issue.articlesByVolume?.length!==0)return issue
+ return gql('volume',{v,c:'simplified'})
+}
+async function articleForReader(v,slug){
+ const {article}=await gql('article',{v,slug})
+ if(article!==null||!slug.endsWith('_t'))return article
+ return (await gql('article',{v,slug:canonical(slug)})).article
+}
 async function loadIssue(id){
  const db=D,c=character(),v=db.volumes.find(e=>e.id===id);if(!v||(v.loaded===c&&Date.now()-v.loadedAt<graphTTL.audio))return;
- const [issue,audioSet]=await Promise.all([gql('volume',{v:id,c}),gql('audio',{v:id}).catch(()=>null)]);
+ const [issue,audioSet]=await Promise.all([issueForReader(id,c),gql('audio',{v:id}).catch(()=>null)]);
  if(db!==D||c!==character())return;
  if(!issue.volume||!issue.articlesByVolume?.length)throw Error('Empty issue');
  Object.assign(v,issue.volume,{rows:issue.articlesByVolume.map(row=>cacheArticle(row)),loaded:c,loadedAt:Date.now()});
@@ -170,7 +183,7 @@ async function loadRoute(ver){
   if(page==='reader'&&id!=='welcome'){
    const v=Number(id.split(':')[0]),slug=slugFor(id,S.trad);
    if(!D.articles[id]?.content||D.articles[id].slug!==slug||!(Date.now()-D.articles[id].readAt<graphTTL.article)){
-    render();let {article}=await gql('article',{v,slug});if(ver!==navVersion)return;
+    render();const article=await articleForReader(v,slug);if(ver!==navVersion)return;
     if(!article||canonical(article.id)!==id)throw Error('missing')
     cacheArticle(article,true)
    }
@@ -207,8 +220,17 @@ async function find(focus,more=false){
  if(!S.online||!q){S.loading=false;render(more?view.scrollTop:0,focus);return}
  S.loading=true;render(more?view.scrollTop:0,focus);
  try{
-  const {search}=await gql('search',{q,c:character(),offset:more?S.results.length:0});
+  const offset=more?S.results.length:0
+  let c=more?S.searchCharacter:character(),query=more?S.searchQuery:q
+  let {search}=await gql('search',{q:query,c,offset})
+  if(ver!==searchVersion)return
+  if(!more&&c==='traditional'&&search.total===0){
+   const hans=new Map(Object.entries(D.hant).map(([s,t])=>[t,s]))
+   c='simplified';query=Array.from(q,ch=>hans.get(ch)||ch).join('')
+   search=(await gql('search',{q:query,c,offset})).search
+  }
   if(ver!==searchVersion)return;
+  S.searchCharacter=c;S.searchQuery=query
   S.results.push(...search.articles.map(row=>cacheArticle(row)));S.total=search.total;S.limit=Math.max(10,S.results.length)
  }catch{if(ver===searchVersion)msg('搜索失败，请稍后重试')}
  finally{if(ver===searchVersion){S.loading=false;render(view.scrollTop,focus)}}
@@ -238,7 +260,7 @@ async function connect(automatic=false){
   const first=volumes[0]?.id
   if(!first||first!==result.latestVolume)throw Error('empty')
   stage='volume';started=Date.now()
-  const issue=await gql('volume',{v:first,c})
+  const issue=await issueForReader(first,c)
   if(!issue.volume||!issue.articlesByVolume?.length)throw Error('empty')
   if(c!==character())return
   const articles={...offline.articles},rows=issue.articlesByVolume.map(raw=>normalize(raw))

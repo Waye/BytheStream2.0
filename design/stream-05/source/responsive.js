@@ -510,7 +510,7 @@ function compose(S,D,W,H){
    txt(X+20,bh+35,short(v.subtitle?.split(' ')[0]||'溪水旁',bw-40,18),18,light,'s',600)
   }
   let y=paragraph(x,bh+116,v.subtitle||'溪水旁',w,25,35,ink,'s',4,false,600)
-  txt(x,y+6,rows.length+' 篇文章   ·   约 '+rows.reduce((n,a)=>n+a.mins,0)+' 分钟',14,sub)
+  txt(x,y+6,rows.length?rows.length+' 篇文章   ·   约 '+rows.reduce((n,a)=>n+a.mins,0)+' 分钟':v.count+' 篇文章',14,sub)
   if(recordings.length){action(x,y+39,w,'播放本期录音  ·  '+recordings.length+' 篇','listenVol:'+v.id,true,'play');y+=99}
   action(x,y+24,w,S.trad?'切换简体':'切换繁体','trad',false,'')
   h1(r,42,'本期目录',27)
