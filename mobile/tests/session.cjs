@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
-process.chdir(__dirname+(process.env.STREAM_RELEASE==='1'?'/../build/release/Site':'/../Site'))
-const html=fs.readFileSync('index.html','utf8'),app=fs.readFileSync('app.js','utf8')
+const site=__dirname+(process.env.STREAM_RELEASE==='1'?'/../build/release/Site/':'/../Site/')
+const html=fs.readFileSync(site+'index.html','utf8'),app=fs.readFileSync(site+'app.js','utf8')
 const noop=()=>{},style=new Proxy({},{get:()=>noop})
 async function scenario(platform,width,height,preview,viewport){
  const saved=preview?.saved??{},elements={},calls=[],timers=[]
@@ -320,7 +320,7 @@ async function desktop(){
  }
  a.ctx.document.hidden=true
  a.check();assert.match(test.probe.src,/^revision\.js\?at=/)
- vm.runInContext(fs.readFileSync('revision.js','utf8'),a.ctx)
+ vm.runInContext(fs.readFileSync(site+'revision.js','utf8'),a.ctx)
  test.probe.onload();assert.equal(test.refreshes,0)
  // Simulate a build while the previous page is open.
  a.ctx.streamRevision='old';a.check()
@@ -383,7 +383,8 @@ async function services(){
  assert.equal(failed.S.online,false);assert.equal(failed.S.vol,85);assert.equal(failed.S.mode,'clock')
  console.log('PASS simulated GraphQL and weather · auto, reading, search, null audio, opt-out, reduced motion, offline')
 }
-(async()=>{
+module.exports={scenario}
+if(require.main===module)(async()=>{
  await scenario('iPhone',375,712);await scenario('Android',834,1120);await scenario('Android',1194,816)
  await rotate('iPhone',320,616,610,299);await rotate('iPhone',375,712,712,354);await rotate('Android',834,1120,1194,816)
  if(app.includes('globalThis.streamDev=true;')){await live('iPhone',375,712);await live('Android',1194,816);await desktop();await services()}

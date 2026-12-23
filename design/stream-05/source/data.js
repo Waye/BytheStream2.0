@@ -62,7 +62,7 @@ function normalize(raw){
  const doc={...raw,id:canonical(volume+':'+slug),volume,slug,content,title:raw.title||slug,author:raw.author||'',category:(raw.category||'未分类').trim(),mins:raw.mins||Math.max(1,Math.ceil((content?.length||0)/4)),firstImage:raw.firstImage||content?.map(tag).find(Boolean)?.[1]||null};
  // Some source documents put the first line(s) of the text in title or author.
  if((/_prayer_|_questions?_/.test(slug)&&/^(我们|亲爱|慈爱|主啊|全能|[2２][.、．])|[！!，。？]$/.test(doc.author))||slug.includes('_invitation_')){
-  if(content&&doc.author)content.unshift(doc.author);
+  if(content&&doc.author&&doc.author!=='佚名')content.unshift(doc.author);
   if(!slug.includes('_prayer_')){if(content&&doc.title!==doc.category)content.unshift(doc.title);doc.title=doc.category}
   doc.author='';
  }else if(doc.category.includes('封面')&&doc.author.length>24){

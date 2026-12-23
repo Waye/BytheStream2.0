@@ -134,8 +134,10 @@ function touchBody(id){
   for(const row of D.volumes.find(v=>v.id===a?.volume)?.rows||[])if(row.id===victim&&offline.articles[victim]!==row)delete row.content
  }
 }
-function cacheArticle(raw){
+function cacheArticle(raw,requireBody=false){
  const a=normalize(raw);
+ // Some older invitations carry the complete letter in title. Normalize before validating.
+ if(requireBody===true&&!a.content?.some(line=>line.trim()))throw Error('missing body')
  if(a.content)a.readAt=Date.now()
  if(!a.content&&D.articles[a.id]?.slug===a.slug&&D.articles[a.id]?.content){a.content=D.articles[a.id].content;a.readAt=D.articles[a.id].readAt}
  D.articles[a.id]=a;if(S.page==='reader'&&S.id===a.id)fetchImage(a.volume,a.firstImage);
@@ -148,7 +150,7 @@ async function loadIssue(id){
  const [issue,audioSet]=await Promise.all([gql('volume',{v:id,c}),gql('audio',{v:id}).catch(()=>null)]);
  if(db!==D||c!==character())return;
  if(!issue.volume||!issue.articlesByVolume?.length)throw Error('Empty issue');
- Object.assign(v,issue.volume,{rows:issue.articlesByVolume.map(cacheArticle),loaded:c,loadedAt:Date.now()});
+ Object.assign(v,issue.volume,{rows:issue.articlesByVolume.map(row=>cacheArticle(row)),loaded:c,loadedAt:Date.now()});
  fetchImage(id,v.coverImage);
  for(const a of audioSet?.audioEpisodes||[]){
   if(!a.streamUrl||typeof a.id!=='string'||!a.id.startsWith(id+':'))continue
@@ -169,7 +171,8 @@ async function loadRoute(ver){
    const v=Number(id.split(':')[0]),slug=slugFor(id,S.trad);
    if(!D.articles[id]?.content||D.articles[id].slug!==slug||!(Date.now()-D.articles[id].readAt<graphTTL.article)){
     render();let {article}=await gql('article',{v,slug});if(ver!==navVersion)return;
-    if(!article||canonical(article.id)!==id||!article.content?.length)throw Error('missing');cacheArticle(article)
+    if(!article||canonical(article.id)!==id)throw Error('missing')
+    cacheArticle(article,true)
    }
    touchBody(id);await loadIssue(v)
   }else if(['issue','home','spread'].includes(page)){
@@ -206,7 +209,7 @@ async function find(focus,more=false){
  try{
   const {search}=await gql('search',{q,c:character(),offset:more?S.results.length:0});
   if(ver!==searchVersion)return;
-  S.results.push(...search.articles.map(cacheArticle));S.total=search.total;S.limit=Math.max(10,S.results.length)
+  S.results.push(...search.articles.map(row=>cacheArticle(row)));S.total=search.total;S.limit=Math.max(10,S.results.length)
  }catch{if(ver===searchVersion)msg('搜索失败，请稍后重试')}
  finally{if(ver===searchVersion){S.loading=false;render(view.scrollTop,focus)}}
 }

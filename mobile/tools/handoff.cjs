@@ -91,7 +91,7 @@ try{
   for(const n of ['StreamPlayer.swift','Streamlyre.jpg','Streamsheep.jpg','Streampulpit.jpg'])include(player+'ios/'+n)
   for(const n of ['res','java/org/stream/audio/PlaybackService.java'])include(player+'android/src/main/'+n)
   include(old+'lib/scripture')
-  for(const n of ['src','package.json','package-lock.json','tsconfig.json','seed-review.mjs','test-cache.mjs','verify-reader.mjs'])include(old+'server/'+n)
+  for(const n of ['src','package.json','package-lock.json','tsconfig.json','seed-review.mjs','test-cache.mjs','test-reader.mjs','verify-reader.mjs'])include(old+'server/'+n)
   voice(script)
  })
  for(const line of sums){const file=line.slice(66);fs.renameSync(path.join(stage,file),path.join(folder,file))}

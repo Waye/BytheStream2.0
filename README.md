@@ -106,6 +106,8 @@ flowchart TD
 
 ## 期刊数据验收
 
+本机无数据库时，在 `xishuipang-flat/server` 目录装好依赖后运行 `npm run test:reader`。它使用随包的 8 期原稿模拟 MongoDB，实际调用 App 查询和 GraphQL 后端，并检查三端阅读。详见[模拟与真库验收](docs/OPERATIONS.md)。
+
 已有 HTTPS 服务时设置 `STREAM_GRAPHQL_URL` 后重建，客户端会自动连接。直接用 Atlas 时，先按[只读验收说明](docs/OPERATIONS.md)配置 Mac 上的服务端 `.env`，再双击 [Check-GraphQL.command](mobile/Check-GraphQL.command)。在「关于与数据」查看当前来源和期数。打开随包范围以外的一篇文章，核对原图与搜索结果。切回离线不会停止播放。
 
 ## 下次联调

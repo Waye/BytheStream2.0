@@ -3,7 +3,7 @@ import { MongoClient, Db, Collection, Document } from 'mongodb';
 let client: MongoClient | null = null;
 let db: Db | null = null;
 
-export async function connectMongo(): Promise<Db> {
+export async function connectMongo(log = true): Promise<Db> {
   if (db) return db;
 
   const uri = process.env.MONGO_URI;
@@ -20,7 +20,7 @@ export async function connectMongo(): Promise<Db> {
   await client.connect();
   db = client.db(process.env.MONGO_DB || 'Xishuipang');
 
-  console.log('✓ MongoDB connected');
+  if (log) console.log('✓ MongoDB connected');
   return db;
 }
 
@@ -31,11 +31,11 @@ export function col<T extends Document = Document>(name: string): Collection<T> 
 }
 
 // 优雅关闭
-export async function closeMongo(): Promise<void> {
+export async function closeMongo(log = true): Promise<void> {
   if (client) {
     await client.close();
     client = null;
     db = null;
-    console.log('✓ MongoDB disconnected');
+    if (log) console.log('✓ MongoDB disconnected');
   }
 }
