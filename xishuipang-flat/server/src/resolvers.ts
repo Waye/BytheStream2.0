@@ -161,8 +161,8 @@ const MOCK_AUDIO_EPISODES: Array<{
 async function buildVolume(volNum: number, loaders: Loaders): Promise<GqlVolume | null> {
   const volStr = String(volNum);
   const [toc, articles] = await Promise.all([
-    loaders.tocByVolume.load(volStr),
-    loaders.articlesByVolume.load(volStr),
+    cached('toc:'+volStr,()=>loaders.tocByVolume.load(volStr)),
+    cached('articles:'+volStr,()=>loaders.articlesByVolume.load(volStr)),
   ]);
   if (!toc && articles.length === 0) return null;
   return {
@@ -193,7 +193,7 @@ export const resolvers = {
       { volume, character }: { volume: number; character: string },
       { loaders }: { loaders: Loaders },
     ) => {
-      const docs = await loaders.articlesByVolume.load(String(volume));
+      const docs = await cached('articles:'+volume,()=>loaders.articlesByVolume.load(String(volume)));
       const suffix = charSuffix(character);
       return docs.filter(d => d.id.endsWith(suffix)).map(toGqlArticle);
     },
@@ -256,14 +256,14 @@ export const resolvers = {
             articles: [],
           };
         });
-      });
+      }, 60);
     },
 
     latestVolume: async () => {
       return cached('latest-vol', async () => {
         const allVols = await col<TocDoc>('TableOfContents').distinct('volume') as string[];
-        return Math.max(...allVols.map(v => parseInt(v, 10) || 0));
-      });
+        return Math.max(0,...allVols.map(v => parseInt(v, 10) || 0));
+      }, 60);
     },
 
     search: async (
@@ -385,6 +385,8 @@ export const resolvers = {
       _: unknown,
       { email, name }: { email: string; name?: string },
     ): Promise<GqlAuthPayload> => {
+      // Legacy fixture only. Replace with proof of mailbox ownership before connecting any client.
+      if (process.env.NODE_ENV !== 'test' || process.env.ALLOW_TEST_EMAIL !== '1') throw new Error('Email verification required');
       const users = col<UserDoc>('Users');
       const now = new Date();
       let user = await users.findOne({ email });
@@ -484,7 +486,7 @@ export const resolvers = {
       { loaders }: { loaders: Loaders },
     ) => {
       if (parent.articles.length > 0) return parent.articles;
-      const docs = await loaders.articlesByVolume.load(String(parent.id));
+      const docs = await cached('articles:'+parent.id,()=>loaders.articlesByVolume.load(String(parent.id)));
       return docs.map(toGqlArticle);
     },
   },

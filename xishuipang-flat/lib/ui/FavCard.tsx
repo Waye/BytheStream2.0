@@ -3,7 +3,7 @@ import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import { useTheme, radius, spacing, fontSize } from '../theme';
 import { ContentItem } from '../store';
 
-export function FavCard({ item, onPress }: { item: ContentItem; onPress: () => void }) {
+export function FavCard({ item, onPress, highlight }: { highlight?: boolean; item: ContentItem; onPress: () => void }) {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -17,7 +17,7 @@ export function FavCard({ item, onPress }: { item: ContentItem; onPress: () => v
         borderRadius: isMobile ? 14 : radius.btn,
         padding: isMobile ? 10 : spacing.md + 2,
         flexDirection: 'row', alignItems: 'center', gap: isMobile ? 10 : spacing.md + 2,
-        borderWidth: 1, borderColor: theme.borderSoft,
+        borderWidth: 1, borderColor: highlight ? theme.brand : theme.borderSoft,
       }}
     >
       <View style={{

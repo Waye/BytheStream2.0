@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { OAuth2Client } from 'google-auth-library';
 
 // ─────────────────────────── JWT ───────────────────────────
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-insecure-secret-change-me';
+const JWT_SECRET = process.env.JWT_SECRET || '';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '30d';
 
 export interface JwtPayload {
@@ -11,10 +11,12 @@ export interface JwtPayload {
 }
 
 export function signToken(payload: JwtPayload): string {
+  if (JWT_SECRET.length < 32) throw new Error('Auth disabled');
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN } as any);
 }
 
 export function verifyToken(token: string): JwtPayload | null {
+  if (JWT_SECRET.length < 32) return null;
   try {
     return jwt.verify(token, JWT_SECRET) as JwtPayload;
   } catch {
@@ -81,7 +83,8 @@ export async function verifyFacebookAccessToken(accessToken: string): Promise<Fa
   const APP_SECRET = process.env.FACEBOOK_APP_SECRET;
 
   // 校验 token 合法性
-  if (APP_ID && APP_SECRET) {
+  if (!APP_ID || !APP_SECRET) throw new Error('Facebook is not configured');
+  {
     const appToken = `${APP_ID}|${APP_SECRET}`;
     const debugRes = await fetch(
       `https://graph.facebook.com/debug_token?input_token=${encodeURIComponent(accessToken)}&access_token=${encodeURIComponent(appToken)}`,

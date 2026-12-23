@@ -58,20 +58,21 @@ export default function VolumeDetail() {
           <Text style={{ fontSize: fontSize.small, color: theme.textSecondary, fontWeight: '600' }}>返回</Text>
         </View>
 
+        <View style={{ flexDirection:isMobile?'column':'row', gap:isMobile?0:32 }}>
         <View style={{
-          flexDirection: isMobile ? 'column' : 'row',
-          alignItems: isMobile ? 'flex-start' : 'flex-end',
+          width:isMobile?'100%':280,
+          alignItems:'flex-start',
           gap: isMobile ? 20 : 32,
           paddingVertical: isMobile ? 0 : spacing.xxl,
           marginBottom: spacing.xl,
         }}>
           <CoverHero volId={volId} coverImage={vol.coverImage} coverSlug={vol.coverSlug} isMobile={isMobile} />
 
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ width:"100%", minWidth: 0 }}>
             <Text style={{ fontSize: fontSize.caption, fontWeight: '600', color: theme.textSecondary, letterSpacing: 1 }}>月刊</Text>
             <Text style={{
-              fontSize: isMobile ? 28 : 44, fontWeight: '700', letterSpacing: -1.2,
-              lineHeight: isMobile ? 32 : 48, color: theme.textPrimary, marginTop: spacing.sm,
+              fontSize: isMobile ? 28 : 31, fontWeight: '700', letterSpacing: -1.2,
+              lineHeight: isMobile ? 36 : 42, color: theme.textPrimary, marginTop: spacing.sm,
             }}>第 {volId} 期{vol.subtitle ? ` · ${vol.subtitle}` : ''}</Text>
             <Text style={{ marginTop: spacing.md, fontSize: fontSize.body, color: theme.textSecondary }}>
               {arts.length} 篇文章 · 约 {totalMin} 分钟阅读
@@ -87,7 +88,8 @@ export default function VolumeDetail() {
         {loading ? (
           <ActivityIndicator color={theme.brand} style={{ marginVertical: spacing.xxl }} />
         ) : (
-          <View style={{ marginTop: spacing.sm }}>
+          <View style={{ marginTop: spacing.sm, flex: isMobile?undefined:1, minWidth:0 }}>
+            <Text style={{fontSize:21, fontWeight:'600', color:theme.textPrimary}}>本期目录</Text>
             {arts.map((a, i) => (
               <TrackRow key={a.id} art={a} index={i} isFav={favs.has(a.id)} isMobile={isMobile}
                 onOpen={() => router.push(`/article/${encodeURIComponent(a.id)}`)}
@@ -95,6 +97,7 @@ export default function VolumeDetail() {
             ))}
           </View>
         )}
+        </View>
       </ScrollView>
     </View>
   );

@@ -1,16 +1,8 @@
 import 'dotenv/config';
-import Fastify from 'fastify';
-import cors from '@fastify/cors';
-import rateLimit from '@fastify/rate-limit';
-import mercurius from 'mercurius';
+import { createServer } from './server.js';
 import { connectMongo, closeMongo, col } from './db.js';
 import { initAudioState } from './audio.js';
 import { initCache } from './cache.js';
-import { typeDefs } from './schema.js';
-import { resolvers } from './resolvers.js';
-import { createLoaders } from './loaders.js';
-import { parseAuthHeader } from './auth.js';
-
 async function ensureIndexes() {
   // Users: provider+providerId 唯一（仅 providerId 存在时生效，兼容 email-only 老数据）
   await col('Users').createIndex(
@@ -35,44 +27,18 @@ async function main() {
   await connectMongo();
   initAudioState();
   await initCache();
-  await ensureIndexes();
+  // A guest-only instance does not need write access to users or favorites.
+  const accounts = process.env.ENABLE_AUTH === 'true';
+  if (accounts) {
+    if ((process.env.JWT_SECRET || '').length < 32) throw new Error('Configure JWT_SECRET first');
+    await ensureIndexes();
+  }
 
   // ---- Fastify ----
-  const app = Fastify({ logger: true });
-
-  const origins = (process.env.CORS_ORIGINS || 'http://localhost:8081')
-    .split(',')
-    .map(s => s.trim());
-
-  await app.register(cors, {
-    origin: origins,
-    credentials: true,
-  });
-
-  await app.register(rateLimit, {
-    max: 100,
-    timeWindow: '1 minute',
-  });
-
-  // ---- GraphQL ----
-  await app.register(mercurius, {
-    schema: typeDefs,
-    resolvers,
-    graphiql: process.env.NODE_ENV !== 'production',
-    context: (req) => {
-      const authHeader = req.headers['authorization'] as string | undefined;
-      const payload = parseAuthHeader(authHeader);
-      return {
-        loaders: createLoaders(),
-        userId: payload?.userId,
-      };
-    },
-  });
-
-  app.get('/health', async () => ({ ok: true, ts: Date.now() }));
+  const app = await createServer(accounts);
 
   const port = parseInt(process.env.PORT || '4000', 10);
-  const host = process.env.HOST || '0.0.0.0';
+  const host = process.env.HOST || '127.0.0.1';
 
   await app.listen({ port, host });
   console.log(`\n🚀 GraphQL server ready at http://localhost:${port}/graphiql\n`);
@@ -88,6 +54,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Fatal:', err);
+  console.error('Server startup failed:', err.code || err.name);
   process.exit(1);
 });

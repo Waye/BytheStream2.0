@@ -12,6 +12,7 @@ export async function connectMongo(): Promise<Db> {
   client = new MongoClient(uri, {
     // 连接池 — Atlas 免费层最多 500
     maxPoolSize: 20,
+    serverSelectionTimeoutMS: 10000,
     minPoolSize: 2,
     maxIdleTimeMS: 30_000,
   });

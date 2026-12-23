@@ -16,7 +16,7 @@ const DEV_URL =
     : 'http://localhost:4000/graphql';
 
 const PROD_URL = 'https://your-app.herokuapp.com/graphql';
-const API_URL = __DEV__ ? DEV_URL : PROD_URL;
+const API_URL = process.env.EXPO_PUBLIC_GRAPHQL_URL || (__DEV__ ? DEV_URL : PROD_URL);
 
 export const TOKEN_KEY = 'xsp_auth_token';
 const CACHE_KEY = 'xsp_apollo_cache';

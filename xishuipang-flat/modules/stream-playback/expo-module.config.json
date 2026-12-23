@@ -1,0 +1,1 @@
+{"platforms":["apple","android"],"apple":{"modules":["StreamPlaybackModule"]},"android":{"modules":["org.stream.audio.StreamPlaybackModule"]}}

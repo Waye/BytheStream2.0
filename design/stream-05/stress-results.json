@@ -1,0 +1,19 @@
+{
+  "scope": "Node CPU layout and cue lookup, no device or network",
+  "chapters": 1189,
+  "versePairs": 31104,
+  "seeks": 1000000,
+  "layouts": 1200,
+  "longChapters": 50,
+  "seekMs": 566.3,
+  "layoutMs": {
+    "p50": 0.09,
+    "p95": 0.5,
+    "max": 5.69
+  },
+  "psalm119Ms": {
+    "p50": 3.71,
+    "p95": 6.11,
+    "max": 10.5
+  }
+}

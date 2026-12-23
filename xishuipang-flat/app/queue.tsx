@@ -12,6 +12,7 @@ export default function QueuePage() {
   const pad = isMobile ? spacing.lg : spacing.xl;
 
   const queue = useAppStore(s => s.queue);
+  const playing = useAppStore(s => s.playing);
   const currentIdx = useAppStore(s => s.currentIdx);
   const setCurrent = useAppStore(s => s.setCurrent);
   const removeFromQueue = useAppStore(s => s.removeFromQueue);
@@ -61,13 +62,13 @@ export default function QueuePage() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ fontSize: isMobile ? fontSize.small : fontSize.body, fontWeight: '600', color: theme.textPrimary }}>{it.title}</Text>
                 <Text numberOfLines={1} style={{ fontSize: isMobile ? 11 : fontSize.caption, color: theme.textSecondary, marginTop: 2 }}>
-                  {it.author} · {it.mins} 分钟{i === currentIdx ? ' · 正在播放' : ''}
+                  {it.author}{it.mins>0?' · '+it.mins+' 分钟':''}{i===currentIdx?(playing?' · 正在播放':' · 已暂停'):''}
                 </Text>
               </View>
               <View style={{ flexDirection: 'row', gap: 2 }}>
                 <QueueBtn icon="↑" disabled={i === 0} onPress={() => moveQueue(i, i - 1)} />
                 <QueueBtn icon="↓" disabled={i === queue.length - 1} onPress={() => moveQueue(i, i + 1)} />
-                <QueueBtn icon="▶" onPress={() => setCurrent(i)} />
+                <QueueBtn icon={i===currentIdx&&playing?'Ⅱ':'▶'} onPress={() => i===currentIdx?useAppStore.getState().togglePlay():setCurrent(i)} />
                 <QueueBtn icon="✕" danger onPress={() => removeFromQueue(i)} />
               </View>
             </View>

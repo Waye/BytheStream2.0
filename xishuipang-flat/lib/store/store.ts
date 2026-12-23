@@ -282,7 +282,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   setAudioLoading: (audioLoading) => set({ audioLoading }),
   setAudioError: (audioError) => set({ audioError }),
 
-  enqueue: (item) => set((s) => ({ queue: [...s.queue, item] })),
+  enqueue: (item) => set((s) => s.queue.some(t=>t.id===item.id) ? s : ({ queue: [...s.queue, item] })),
 
   playNow: (item) =>
     set((s) => {
@@ -299,8 +299,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   next: () =>
     set((s) => ({
-      currentIdx: Math.min(s.currentIdx + 1, s.queue.length - 1),
-      playing: true,
+      currentIdx: Math.max(0, Math.min(s.currentIdx + 1, s.queue.length - 1)),
+      playing: s.currentIdx+1 < s.queue.length || s.playing,
     })),
 
   prev: () =>

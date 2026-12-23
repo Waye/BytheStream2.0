@@ -1,0 +1,27 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.keystore
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+*.xcarchive/
+xcuserdata/
+__pycache__/
+**/node_modules/
+**/.venv/
+handoff/
+**/checkpoints*/
+design/stream-05/audio/
+ios-simulator/Site/
+xishuipang-flat/tts/work/
+xishuipang-flat/tts/output/
+
+# Previous design studies, local simulator screenshots and generated previews
+/design/stream-0[1-4]/
+/design/stream-05/*.html
+/generated_images/
+/mobile/results/
+*.bak

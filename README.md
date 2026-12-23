@@ -1,335 +1,152 @@
-# 溪水旁 2.0
+<img src="mobile/store/play-icon.png" width="92" alt="溪水旁应用图标">
 
-中文季刊「溪水旁」的全平台阅读应用。一套代码覆盖 iOS、Android、Web。
+# 溪水旁 · By the Stream
 
-## 应用截图
+**多伦多华人福音堂的随身教会杂志**　｜　1.1.0 · 内测 4　｜　iPhone、iPad、Android、网页
 
-### iOS
-<p align="center">
-  <img src="xishuipang-flat/assets/pics/ios1.png" width="200" />
-  <img src="xishuipang-flat/assets/pics/ios3.png" width="200" />
-  <img src="xishuipang-flat/assets/pics/ios4.png" width="200" />
-  <img src="xishuipang-flat/assets/pics/ios5.png" width="200" />
-  <img src="xishuipang-flat/assets/pics/ios6.png" width="200" />
-  <img src="xishuipang-flat/assets/pics/ios7.png" width="200" />
-  <img src="xishuipang-flat/assets/pics/ios8.png" width="200" />
-  <img src="xishuipang-flat/assets/pics/ios9.png" width="200" />
-</p>
+从一篇弟兄姊妹的见证开始。读到引用的经文，点开中英对照，听一段朗读，写下今天的回应。下次出门前，也可以把主日信息下载到手机，路上接着听。
 
-### Web
-<p align="center">
-  <img src="xishuipang-flat/assets/pics/web1.png" width="600" />
-  <img src="xishuipang-flat/assets/pics/web2.png" width="600" />
-  <img src="xishuipang-flat/assets/pics/web3.png" width="600" />
-</p>
+[![18 秒看溪水旁，手机横滑与播放、平板时间线和地图、电脑主日信息](docs/media/ByTheStream.gif)](docs/media/ByTheStream.mp4)
 
-## 技术栈
+**[播放 18 秒有声短片](docs/media/ByTheStream.mp4)**　点图或链接可打开 MP4。钢琴奏起巴赫《C 大调前奏曲》，随后是《诗篇》朗读。上方循环预览静音，触感用按钮回弹和机身轻动示意。
 
-| 层 | 技术 |
-|---|---|
-| 前端 | Expo SDK 52 · React Native 0.76.9 · TypeScript |
-| 路由 | Expo Router v4（文件即路由） |
-| 状态 | Zustand · Apollo Client 3.x（AsyncStorage 持久化） |
-| 图片 | expo-image（三平台磁盘缓存）· jsDelivr CDN |
-| 音频 | expo-av · @react-native-community/slider |
-| 认证 | JWT · Google / Facebook OAuth（expo-auth-session）· **已打通** |
-| 后端 | Fastify · Mercurius GraphQL · DataLoader |
-| 数据库 | MongoDB Atlas（Xishuipang 库 · Articles / TableOfContents / Users / Favorites / Usage） |
-| TTS | MeloTTS-Chinese（本地 Mac M1）/ IndexTTS 1.5（后续用 RTX 5070） |
-| 缓存 | 内存缓存（Redis 接口预留）· Apollo cache-first |
-| 存储 | 本地 localhost（开发期）/ Cloudflare R2（生产，计划中） |
+**拿起手机试试。** 在期刊列表中间向左拖，可以看见聆听页。松手前没过半屏会吸回去，拖过六成就能稳稳翻页。双击「溪水旁」收起上下栏，点右下角退出。单击字标回首页。
 
-## 项目结构
+![从聚会消息，到本期文章、继续读经和往期选读](design/stream-05/手机-首页.png)
 
-```
-xishuipang-flat/
-├── app/                    # 页面（Expo Router 文件路由）
-│   ├── _layout.tsx         # 根布局（ApolloProvider + ThemeProvider + MiniPlayer + bootstrapAuth）
-│   ├── index.tsx           # 首页（欢迎卡 + 最新文章 + 推荐 + 播放队列 stack + 收藏 stack + 往期）
-│   ├── article/[id].tsx
-│   ├── volume/[id].tsx
-│   ├── volumes.tsx
-│   ├── favorites.tsx
-│   ├── search.tsx
-│   ├── queue.tsx
-│   ├── login.tsx           # 邮箱 + Google + Facebook 三路登录
-│   ├── profile.tsx
-│   ├── legal.tsx
-│   └── privacy.tsx
-├── lib/
-│   ├── theme/              # 设计系统（7 主题 · brand/onBrand/danger 等完整 token）
-│   ├── store/              # Zustand（user + 收藏 + 队列 + 音频播放状态）
-│   ├── ui/
-│   │   ├── MiniPlayer.tsx  # 底部播放器（expo-av + Slider + 队列徽章 + 欢迎音频 fallback）
-│   │   └── ...             # TopNav / ThemeMenu / Skeleton / cards
-│   ├── auth/               # OAuth hooks（Google / Facebook，读 EXPO_PUBLIC_* 环境变量）
-│   ├── recommend.ts
-│   ├── mock/
-│   └── graphql/
-├── server/                 # 后端（独立 Node 项目）
-│   ├── src/
-│   │   ├── index.ts        # Fastify 入口（启动时 initAudioState）
-│   │   ├── schema.ts
-│   │   ├── resolvers.ts    # audioEpisode / audioEpisodes 接 TTS 产物
-│   │   ├── audio.ts        # 读 tts/output/state.json，简繁合并，生成 streamUrl
-│   │   ├── auth.ts         # JWT + Google/FB token 验证 + upsertOAuthUser
-│   │   ├── loaders.ts
-│   │   ├── db.ts
-│   │   ├── cache.ts
-│   │   └── types.ts
-│   ├── package.json
-│   └── .env.example
-├── tts/                    # 本地 TTS 批处理（Python）
-│   ├── config.py
-│   ├── db.py
-│   ├── textproc.py
-│   ├── synth.py
-│   ├── scripts/
-│   │   ├── smoke_test.py
-│   │   ├── generate_one.py
-│   │   ├── generate_welcome.py
-│   │   ├── batch.py
-│   │   ├── check.py
-│   │   └── serve.py
-│   └── output/
-│       ├── state.json
-│       ├── _welcome.mp3
-│       └── volume_XX/*.mp3
-├── DESIGN.md
-├── streaming.md
-└── 工作日志.md
+**第一次体验**　拿到 `StreamReader-Demo.zip` 后先完整解压，双击 `START.html`。按左右方向键看介绍，点「打开应用」实际操作。访客可以直接使用，无需账号或数据库。
+
+**技术同工**　从 [安装与验收](docs/TESTING.md) 开始。已有开发环境可直接跳到 [下次联调](#下次联调)。在源码目录先运行 `cd mobile && STREAM_RELEASE=1 node build.cjs`，再打开 [图文演示](docs/demo.html)。技术包已带静态页面。
+
+| 想做什么 | 从这里开始 |
+| --- | --- |
+| 给同工展示 | [六分钟演示与讲稿](docs/demo.html) · [独立的产品文案与图册](docs/PRODUCT.md) |
+| 安装、模拟、试读、记录问题 | [测试手册](docs/TESTING.md) · [使用帮助](mobile/build/release/public/support.html) |
+| 改页面、连接真机、同步刷新 | [三端开发](mobile/README.md) · [缓存和加载](docs/PERFORMANCE.md) |
+| 校对时间线与地图 | [经文依据、地点和制图说明](design/stream-05/ATLAS.md) |
+| 在 RTX 5070 上制作有声期刊 | [IndexTTS 合成、审听与 Cloudflare R2](docs/TTS.md) |
+| 搭建测试服务器、恢复登录、准备送审 | [部署顺序、账号和回退](docs/OPERATIONS.md) |
+
+## 一次读完，也可以分几次听
+
+**读刊。** 首页上方轮播堂会消息，点进聚会看时间和官网。下方进入本期，收藏喜欢的文章，点文中照片看原图。夜读、字号、简繁可以按读者习惯调整。
+
+![期刊目录、图文阅读和夜读](design/stream-05/期刊与阅读.png)
+
+**聆听。** 把一期有声文章、主日信息和圣经章节编在同一张歌单里。播放条右侧向下箭头可以收起它。声音继续，书页留给文字。有触感硬件的设备会在播放、收藏、保存感悟等操作后给出短促反馈，在「我的 → 个人设置」里可以选择加强、轻柔或关闭。拖进度会有一连串短触感，点倍速可感受节奏快慢。换一条录音从 1× 开始。
+
+![聆听、主日信息和歌单](design/stream-05/手机-聆听.png)
+
+**读经。** 一节中文紧接一节英文，可在两种语言间切换朗读。按经节写下多次感悟，标出今天想记住的一句话。笔记和标记存在当前设备，换机或清除数据前请导出。
+
+![中英文对照与离线收听](design/stream-05/双语跟读与离线.png)
+
+**把经文放回故事里。** 从「圣经 → 时间线」找到「保罗前往罗马」，在地图上看旅程，点开《使徒行传》28 章。地图离线可用，不需要访问设备位置。
+
+![从时间线到可转动的地球，再回到经文](design/stream-05/圣经时空.png)
+
+**看多伦多的天色。** 点首页顶部的天气，在「天光与天气」试试傍晚、飘雪和大风，再返回首页看教堂上空的变化。默认只向 Open-Meteo 查询多伦多天气，查询失败沿用设备时间。选择「仅使用设备时区」可记住关闭状态。
+
+**从手机到大屏。** 同一套内容依据可用宽度重排。在平板上横竖切换，或用电脑把网页投到大屏，邀请小组一起阅读。
+
+![平板上的时间线](design/stream-05/平板-圣经时间线.png)
+![电脑上的首页](design/stream-05/网页-首页.png)
+
+## 六分钟走一遍
+
+| 时间 | 示范动作 | 可以这样讲 |
+| --- | --- | --- |
+| 0–1 分钟 | 首页滑动宣传栏，查看一场聚会，点「溪水旁」回首页 | “新来的朋友可以在这里找到聚会时间和地点。” |
+| 1–2 分钟 | 第 85 期 → 西班牙游记 → 点照片 → 收藏 | “本期能读，也能把想再读的文章留下。” |
+| 2–3 分钟 | 播放《西班牙游记》，收起播放条，再点聆听的橙色图标 | “读到一半可以接着听，收起以后也有声音。” |
+| 3–4 分钟 | 圣经 → 诗篇 23 篇 → 中英对照，给第 1 节记两条感悟 | “同一句经文，在不同日子可以有不同的回应。” |
+| 4–5 分钟 | 时间线 → 使徒与教会 → 保罗前往罗马 → 看地图 → 经文 | “这段旅程从哪里出发，又在哪里停留？” |
+| 5–6 分钟 | 聆听 → 主日信息 → 加入喜欢或新歌单 → 下载 | “下次在车上想听哪一篇？” 无网时换用内置录音。 |
+
+## 这一版可以测什么
+
+**体验包默认使用随包期刊。** 打开第 85 期、查看图片和搜索正文都可以断网完成。主日信息与中英文听经另有网络音源，播放成功也不能证明期刊后台已经连通。技术组可按[期刊服务联调说明](docs/OPERATIONS.md)单独验收。
+
+| 范围 | 当前状态 |
+| --- | --- |
+| 随包内容 | 第 78–85 期，共 97 篇文章。内置欢迎语和《西班牙游记》两段音频。期号代表内置样本范围。 |
+| 联网内容 | 254 条教会录音目录，音频按需获取。国语、英语听经支持下载。外站可用性及网页跨域限制要逐端验收。 |
+| 圣经 | 简繁和合本、ASV 三份离线文本。中英对照和朗读跟随。英文真人录音为 WEB，与 ASV 用词有差异，真人朗读高亮为估时。 |
+| 圣经时空 | 六个时期、38 个事件、42 个地点。其中 35 个事件可在地图查看。地点和连线为阅读示意。 |
+| 个人资料 | 访客优先。收藏、笔记、歌单和进度按设备保存。Google、Facebook、邮箱凭据均已过期，入口只说明状态。 |
+| 尚待完成 | 5070 实机合成与人工审听、R2 联通、真实服务与账号恢复、运营资料、正式签名和新版真机回归。本次没有发布。 |
+
+## 技术架构
+
+```mermaid
+flowchart TD
+  A["期刊与图片快照"] --> B["三端构建"]
+  C["堂会目录与经文"] --> B
+  A --> T["IndexTTS 本地生成"]
+  T --> R["同工逐篇审听"]
+  R --> O["可选 R2 音频"]
+  R --> B
+  B --> U["共享阅读与聆听界面"]
+  U --> W["网页"]
+  U --> I["iOS 原生桥"]
+  U --> D["Android 原生桥"]
+  I --> P["系统播放与下载"]
+  D --> P
+  U -.-> G["可选 GraphQL 期刊服务"]
+  G --> H["Redis 或内存缓存"]
+  G --> M["MongoDB"]
+  O -.-> U
 ```
 
-## 快速开始
+- `design/stream-05/source` 负责页面、交互、地图、经节跟随和只读数据适配。`catalog` 存放聚会和音源目录。
+- `mobile/build.cjs` 组装内容与脚本。`mobile/web` 负责网页热刷新和原生桥。`mobile/ios`、`mobile/android` 接管媒体会话、锁屏、分享和文件。
+- `xishuipang-flat/modules/stream-playback` 与 `lib/scripture` 提供播放器和经文工具。开发入口是 `mobile`。原工程仍保留，交接包只收录当前运行需要的部分。
+- `xishuipang-flat/server` 为可选 Fastify + Mercurius 服务。读者的笔记、标记和收听记录不经过该接口。
+- `mobile/store/icon.jpg` 保留教会提供的原始图标。`node mobile/store/icon.cjs` 导出 iOS 与 Android 图标。导航继续沿用楷体「溪水旁」字标。
 
-### 0. 环境变量（重要，三个 .env 都不提交 git）
+## 期刊数据验收
 
-**server/.env**（必填）
-```bash
-MONGO_URI=mongodb+srv://.../Xishuipang
-JWT_SECRET=<随机字符串>
-AUDIO_BASE_URL=http://localhost:8090
-GOOGLE_CLIENT_IDS=<web-id>,<ios-id>,<android-id>   # 三个逗号分隔
-FACEBOOK_APP_ID=<fb-app-id>
-FACEBOOK_APP_SECRET=<fb-app-secret>
-CORS_ORIGINS=http://localhost:8081,http://localhost:19006
+已有 HTTPS 服务时设置 `STREAM_GRAPHQL_URL` 后重建，客户端会自动连接。直接用 Atlas 时，先按[只读验收说明](docs/OPERATIONS.md)配置 Mac 上的服务端 `.env`，再双击 [Check-GraphQL.command](mobile/Check-GraphQL.command)。在「关于与数据」查看当前来源和期数。打开随包范围以外的一篇文章，核对原图与搜索结果。切回离线不会停止播放。
+
+## 下次联调
+
+在 Mac 的项目根目录打开终端。需 Node 20+、FFmpeg、Xcode 与同一个可信局域网。首次在新机器构建要生成自己的本地密钥并安装配套开发包。
+
+```sh
+cd mobile
+node build.cjs
+node dev.cjs --check
+lsof -nP -iTCP:4317 -sTCP:LISTEN
+open -a "Google Chrome" Site/index.html
 ```
 
-**xishuipang-flat/.env**（前端，无 secret）
-```bash
-EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<web-id>
-EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=<ios-id>
-EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=<android-id>
-EXPO_PUBLIC_FACEBOOK_APP_ID=<fb-app-id>
+若端口空闲，双击 `mobile/Live-Preview.command` 或在该目录运行 `node dev.cjs` 并保持终端打开。已有本项目服务时沿用它。设备菜单进入「关于与数据 → 开发预览」，输入终端显示的 Mac 私网地址。改一行 JS，核对两台设备与网页标题的版本是否一致。原生代码、目录、图片、HTML 或图标改动需要重装。完整配置及故障处理见 [热刷新手册](mobile/README.md)。
+
+## 重新制作短片
+
+在 Mac 上准备 Node.js、Swift、FFmpeg、Clang、pkg-config、Cairo 和 librsvg。先生成静态应用，再从项目根目录运行下面的命令。手机和网页版从应用页面模型取景，平板地图和时间线使用 `mobile/tools/film` 内的矢量取景。界面或地图改版后应复核取景和点按位置。
+
+```sh
+bash mobile/tools/film.sh
+# 有获准使用的配乐、短按键音时，在同一次构建后替换音轨
+REMIX_ONLY=1 bash mobile/tools/film.sh /path/score.wav /path/tap.wav
 ```
 
-**tts/.env**
-```bash
-MONGO_URI=mongodb+srv://.../Xishuipang
-SPEED=0.9
-BITRATE=32k
-OUTPUT_SAMPLE_RATE=22050
-EN_THRESHOLD=0.7
+MP4 和 GIF 在 `docs/media`，均不进入 App 安装包。默认配乐为 J. S. Bach《平均律钢琴曲集》第一卷《C 大调前奏曲》BWV 846，由 Kimiko Ishizaka 演奏（2015 年，[CC0 录音与出处](https://commons.wikimedia.org/wiki/File:Kimiko_Ishizaka_-_Bach_-_Well-Tempered_Clavier,_Book_1_-_01_Prelude_No._1_in_C_major,_BWV_846.ogg)）。技术包的 `mobile/tools/film/BWV846.ogg` 保留了[录音副本](https://github.com/Prajwal-Prathiksh/viewport/blob/main/site/audio/bach.ogg)的开头 20 秒。脚本剪去开头的静音，在《诗篇》朗读前降低钢琴音量，片尾淡出。更新短片后请重新生成交接包。
+
+## 交接包与验收
+
+```sh
+cd mobile
+node tests/cache.cjs
+bash android/build.sh --test
+bash android/release.sh
+node store/preflight.cjs
+cd ..
+node mobile/tools/audio.cjs export all
+node mobile/tools/handoff.cjs
 ```
 
-### 1. 启动后端
+需要完整的 [Android 构建工具](docs/TESTING.md)。`handoff/` 下会生成同工体验包、技术包、语音包和校验清单。各包均供内部使用。请按分工发送，勿分享整个开发目录、历史仓库、签名文件或环境配置。
 
-```bash
-cd server
-npm install
-npm run dev
-# ✓ MongoDB connected
-# ✓ Audio index loaded: N episodes from .../tts/output/state.json
-# 🚀 GraphQL server ready at http://localhost:4000/graphiql
-```
-
-### 2. 启动 TTS 静态服务（音频）
-
-```bash
-cd tts
-conda activate python-mac-gpu
-python -m scripts.serve
-```
-
-### 3. 启动前端
-
-```bash
-cd xishuipang-flat
-npm install
-npx expo install @react-native-community/slider
-npx expo start --clear
-# 按 w 打开 Web / 按 i 打开 iOS 模拟器
-```
-
-### 4. 验证
-
-- GraphiQL: `http://localhost:4000/graphiql`
-- 静态音频: `http://localhost:8090/volume_85/11_li_s.mp3`
-- 前端: `http://localhost:8081`
-
-## 核心功能
-
-### 已完成
-- **首页**：欢迎卡（未登录）+ 公告轮播 + 期号选择器 + 最新文章滑窗 + 为你推荐 + 播放队列 stack + 收藏 stack + 往期期刊
-- **推荐算法**：加权打分 + 同作者多样化 + 未登录热门回落
-- **骨架屏**：三段占位，加载不抽搐
-- **文章阅读**：首屏 2 张图 high priority + 其余延后挂载 + 字号四档 + 简繁切换
-- **期刊详情**：封面图 Hero + Spotify 式 track list
-- **全部期刊**：封面网格 + 最新/最早排序
-- **全文搜索**：MongoDB `$text` + infinite scroll
-- **用户系统（2026/4/21 全线打通）**：
-  - JWT 登录 + bootstrapAuth 自动恢复
-  - Google OAuth 三平台 Client ID（Web / iOS / Android）完整配置
-  - Facebook OAuth App ID + Redirect URI + email permission 配置完成
-  - 账号合并：同一邮箱的 Google/FB 登录自动绑定到同一 User（`upsertOAuthUser` 按 email 匹配）
-  - 当前发布状态：Google consent screen `Testing`；FB `Unpublished`。开发期都只允许 test user / admin 登录
-- **文章收藏云同步**：MongoDB `Favorites` 集合，登出清本地
-- **音频收藏本地**：AsyncStorage
-- **播放队列**：+ 加入 / ▶ 播放 / ↑↓ 排序 / ✕ 删除 / 徽章显示数量
-- **音频播放**：
-  - 本地 TTS 批处理（MeloTTS-Chinese，M1 Pro CPU 5x 实时）
-  - 后端 `audio.ts` 读 `tts/output/state.json` + 简繁 slug 归并（_t → _s）
-  - `scripts/serve.py` HTTP Range 服务（拖动进度可从中间加载）
-  - 前端 MiniPlayer：expo-av 实际播放 + Slider 拖动 + 队列徽章 + 欢迎音频 fallback
-  - 主题配色统一：按钮 `theme.brand` + 图标 `theme.onBrand` + 队列徽章 `theme.danger`
-- **7 主题**：暖白 / 深色 / 护眼 / 春 / 夏 / 秋 / 冬
-- **Mini Player**：底部固定，theme 统一配色
-- **欢迎音频**：未登录用户进首页自动在 MiniPlayer 加载"溪水旁·欢迎"（两段诗篇引用 + 编辑部致谢）
-
-### 待做
-- **OAuth App Review**：上线前 Google（External → Production）+ Facebook（App Review）都要过审，要写隐私政策、数据用途说明
-- **TTS 升级**：换到 Windows RTX 5070 笔记本 + **IndexTTS 1.5**（Bilibili 开源，标准普通话）
-- **音频全量**：目前只生成了 demo 两篇（11_li_s + _welcome），全量 1352 篇待 RTX 5070 上跑
-- **音频部署**：跑完全量 → 传 **Cloudflare R2**（10GB 免费 + 零出站费）→ `AUDIO_BASE_URL` 一行改完
-- **服务器部署**：Heroku / Railway / Fly（待定）
-- **播放队列拖拽排序**（Reanimated + Gesture Handler）
-- Redis 缓存接入（配 REDIS_URL 即切换）
-- GraphQL codegen
-
-## OAuth 配置（开发期要点）
-
-### Google Cloud Console
-
-- 项目：`xishuipang`（新建一个）
-- OAuth consent screen：External + app name "溪水旁" + 测试用户加自己 Gmail
-- 三个 Client 都要建：
-  - **Web**：JS origins `http://localhost:8081` + `http://localhost:19006` + `https://auth.expo.io`；Redirect URIs `http://localhost:8081` + `https://auth.expo.io/@<expo-username>/xishuipang`
-  - **iOS**：Bundle ID `com.xishuipang.app`
-  - **Android**：Package `com.xishuipang.app` + SHA-1（由 `~/.android/debug.keystore` 生成，开发 keystore 没有就 `keytool -genkey` 造一个）
-
-### Facebook Developers
-
-- App 类型：Consumer + Facebook Login use case
-- Basic → App Domains 加 `auth.expo.io` + Privacy Policy URL（可填 `https://www.xishuipang.com` 占位）
-- Facebook Login → Settings → Valid OAuth Redirect URIs 填 `https://auth.expo.io/@<expo-username>/xishuipang`
-- Facebook Login → Permissions 主动勾选 `email`（默认没勾会报 `Invalid Scopes: email`）
-
-### 账号合并
-
-`server/src/auth.ts` 的 `upsertOAuthUser` 逻辑：
-1. 优先按 `(provider, providerId)` 精确匹配
-2. 未命中则按 **email 匹配** 已有 User
-3. 若匹配到则把新 providerId 绑定到该 User
-4. 全未命中则创建新 User
-
-效果：先 Google 登录再 FB 登录（同邮箱）会登进同一个账号，收藏/偏好无缝共享。
-
-## 音频系统
-
-### 架构
-
-```
-┌─────────────────────────────────────────────┐
-│ Expo App                                    │
-└────────┬──────────────────────┬─────────────┘
-         │ GraphQL :4000        │ HTTP Range :8090
-         ▼                      ▼
-┌──────────────────┐    ┌────────────────────┐
-│ Fastify          │    │ scripts/serve.py   │
-│ audioEpisode(id) │    │ (开发期)           │
-│ → streamUrl      │    │                    │
-│                  │    │ or Cloudflare R2   │
-│ state.json 读取  │    │ (生产期)           │
-│ _t → _s 归并     │    └────────────────────┘
-└──────────────────┘              ▲
-                                  │
-                  ┌───────────────┴───────────────┐
-                  │ tts/output/volume_XX/*.mp3    │
-                  │ (本地生成,简繁共用)            │
-                  └───────────────────────────────┘
-```
-
-**数据流**：App → GraphQL :4000 拿 streamUrl → 直接向 :8090 / R2 请求 mp3 字节流（expo-av 播放 + Slider 拖动）。
-
-### TTS 配置
-
-- 模型：MeloTTS-Chinese（VITS）
-- 码率：32 kbps MP3 + 22.05 kHz + 单声道
-- 语速：0.9
-- 简繁共用：只生成 `_s`，resolver 里 `_t → _s` 映射
-- 断点续传：`output/state.json` 记录进度
-
-### 生产升级
-
-未来换到 Windows RTX 5070 + IndexTTS 1.5：
-- Bilibili 开源，中文优化，标准普通话
-- 零样本音色克隆
-- PyTorch 2.9.1+cu128（Blackwell sm_120 支持）
-- 预估全量 1352 篇 2-5 小时跑完（Mac M1 要 30-40 小时）
-
-### 存储
-
-选 Cloudflare R2：10GB 免费 + 零出站费，2.5GB 音频完全在免费档内。
-
-## GraphQL API
-
-```graphql
-# 文章
-{ latestVolume }
-{ articlesByVolume(volume: 85, character: "simplified") { title author firstImage } }
-{ article(volume: 85, slug: "0_prayer_s") { title content firstImage } }
-{ volumes(offset: 0, limit: 6) { id subtitle count coverImage } }
-{ search(query: "祷告", limit: 10, offset: 0) { total articles { title } } }
-
-# 认证(三路都已打通)
-mutation { loginOrRegister(email: "x@y.com") { token user { id email } } }
-mutation { loginWithGoogle(idToken: "...") { token user { id email provider } } }
-mutation { loginWithFacebook(accessToken: "...") { token user { id email provider } } }
-{ me { id email name provider } }
-
-# 文章收藏
-mutation { addFavorite(articleId: "85:0_prayer_s", title: "...", author: "...") { id } }
-{ myFavorites { id articleId volume title author createdAt } }
-
-# 音频
-{ audioEpisode(id: "85:11_li_s") { streamUrl durationSeconds title author } }
-{ audioEpisodes(volume: 85) { id title streamUrl durationSeconds } }
-```
-
-## MongoDB 集合
-
-| 集合 | 用途 | 关键索引 |
-|---|---|---|
-| `Articles` | 文章正文 | `{ title: "text", content: "text" }` |
-| `TableOfContents` | 期刊目录 | `{ volume, character }` |
-| `Users` | 用户 | `{ provider, providerId }` unique · `{ email }` sparse |
-| `Favorites` | 文章收藏 | `{ userId, articleId }` unique · `{ userId, createdAt: -1 }` |
-| `Usage` | 阅读行为 | — |
-
-## 路径映射
-
-| 路由 | 页面 | 数据源 |
-|---|---|---|
-| `/` | 首页 | GraphQL + 欢迎卡 + 推荐 + 队列/收藏 stack |
-| `/volume/:id` | 期刊详情 | GraphQL |
-| `/article/:id` | 文章阅读 | GraphQL |
-| `/queue` | 播放队列 | Zustand |
-| `/volumes` | 全部期刊 | GraphQL |
-| `/favorites` | 管理收藏 | Zustand（云同步） |
-| `/search?q=` | 搜索 | GraphQL（分页） |
-| `/login` | 登录 | Email / Google / Facebook |
-| `/profile` | 用户中心 | Zustand |
-| `/legal` | 法律声明 | 静态 |
-| `/privacy` | Privacy Policy | 静态 |
-
-
+教会已确认期刊、图片、讲道及圣经音频的分发和下载授权。另请存档模型条款和所选配音人的授权。待同工试读、神学与内容审校、技术验收和负责人确认后，再决定是否进入商店流程。

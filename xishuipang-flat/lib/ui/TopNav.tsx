@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable, useWindowDimensions } from 'react-native';
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useTheme, radius, spacing, fontSize, fontFamily } from '../theme';
 import { useAppStore } from '../store';
 import { Button } from './Button';
 import { ThemeMenu } from './ThemeMenu';
 
 export function TopNav({
-  onLogoPress, onLoginPress, onSearchSubmit,
+  onLoginPress, onSearchSubmit,
 }: {
   onLogoPress?: () => void;
   onLoginPress?: () => void;
   onSearchSubmit?: (q: string) => void;
 }) {
+  const path = usePathname();
   const { theme } = useTheme();
   const themeName = useAppStore(s => s.theme);
   const setTheme = useAppStore(s => s.setTheme);
@@ -36,14 +37,14 @@ export function TopNav({
     <View style={{
       backgroundColor: theme.bgCanvas,
       borderBottomWidth: 1, borderBottomColor: theme.borderSoft,
-      paddingHorizontal: isMobile ? spacing.lg : spacing.xl,
+      paddingHorizontal: width<360 ? 10 : isMobile ? spacing.lg : spacing.xl,
       paddingVertical: isMobile ? spacing.sm : spacing.md + 2,
     }}>
       <View style={{
         flexDirection: 'row', alignItems: 'center',
-        gap: isMobile ? spacing.sm : spacing.md,
+        gap: width<360 ? 3 : isMobile ? spacing.sm : spacing.md,
       }}>
-        <Pressable onPress={onLogoPress}>
+        <Pressable accessibilityLabel="溪水旁首页" onPress={() => router.navigate('/')}>
           <Text style={{
             fontSize: isMobile ? 20 : 24, fontWeight: '700',
             color: theme.brand, letterSpacing: 2,
@@ -53,6 +54,9 @@ export function TopNav({
 
         <View style={{ flex: 1 }} />
 
+        {(['listen','bible'] as const).map(p=><Pressable key={p} onPress={()=>router.navigate(p==='listen'?'/listen':'/bible')} style={{minHeight:40, minWidth:40,justifyContent:'center'}}>
+          <Text style={{fontSize:isMobile?14:16,fontWeight:'600',color:path==='/'+p?theme.brand:theme.textPrimary}}>{p==='listen'?'聆听':'圣经'}</Text>
+        </Pressable>)}
         {/* 汉堡菜单 = 主题选择 */}
         <ThemeMenu currentTheme={themeName} onSelect={setTheme} />
 
@@ -80,7 +84,7 @@ export function TopNav({
         )}
       </View>
 
-      <View style={{ marginTop: spacing.sm, maxWidth: isMobile ? undefined : 560 }}>
+      {onSearchSubmit && !['/listen','/bible','/profile','/queue','/login'].includes(path) && <View style={{ marginTop: spacing.sm, maxWidth: isMobile ? undefined : 560 }}>
         <TextInput
           value={q}
           onChangeText={setQ}
@@ -96,7 +100,7 @@ export function TopNav({
             color: theme.textPrimary,
           }}
         />
-      </View>
+      </View>}
     </View>
   );
 }

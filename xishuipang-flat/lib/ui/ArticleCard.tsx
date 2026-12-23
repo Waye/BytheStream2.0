@@ -73,7 +73,7 @@ export function ArticleCard({
           marginTop: 3, fontSize: isMobile ? 11 : fontSize.caption,
           color: theme.textSecondary,
         }}>
-          {article.author} · {article.mins} 分钟
+          {article.author ? article.author + ' · ' : ''}{article.mins} 分钟
         </Text>
       </Pressable>
 

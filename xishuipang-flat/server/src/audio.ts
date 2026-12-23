@@ -49,8 +49,9 @@ function loadState(): TTSState {
   }
 }
 
-export function initAudioState() {
+export function initAudioState(watchChanges = true) {
   cache = loadState();
+  if (!watchChanges) return;
   console.log(
     `✓ Audio index loaded: ${Object.keys(cache.done).length} episodes from ${AUDIO_STATE_PATH}`
   );

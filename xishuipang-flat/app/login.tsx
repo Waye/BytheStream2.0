@@ -37,7 +37,7 @@ export default function Login() {
       setBusy(true);
       try {
         const user = await handleGoogleResponse(googleRes);
-        if (user) router.replace('/profile');
+        if (user) router.replace('/');
       } catch (e: any) {
         setErr(e?.message || 'Google 登录失败');
       } finally {
@@ -56,7 +56,7 @@ export default function Login() {
       setBusy(true);
       try {
         const user = await handleFacebookResponse(fbRes);
-        if (user) router.replace('/profile');
+        if (user) router.replace('/');
       } catch (e: any) {
         setErr(e?.message || 'Facebook 登录失败');
       } finally {
@@ -76,7 +76,7 @@ export default function Login() {
       const payload = data?.loginOrRegister;
       if (payload) {
         await loginSuccess(payload.user, payload.token);
-        router.replace('/profile');
+        router.replace('/');
       }
     } catch (e: any) {
       setErr(e?.message || '登录失败');

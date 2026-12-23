@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>溪水旁 · 同工演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf5eb;color:#102f42;font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}body>div{max-width:1500px;margin:auto;padding:0 5%}header,.brand,nav,.controls,footer{display:flex;align-items:center;gap:18px}header,footer{justify-content:space-between;padding:20px 0;border-bottom:1px solid #15334a29}.brand img{width:56px;border-radius:13px}.brand b{font:700 26px/1.2 STKaiti,KaiTi,serif;letter-spacing:3px}small{display:block;letter-spacing:2px;font-size:11px;color:#486271}a,button{font:inherit;text-decoration:none;cursor:pointer;color:inherit;background:none;border:none;padding:6px}a:focus-visible,button:focus-visible{outline:3px solid #d94d24;outline-offset:3px}
+.open{color:#fff5e4;background:#102f42;padding:10px 20px;border-radius:5px}main{display:grid;grid-template-columns:minmax(260px,36%) 1fr;align-items:center;gap:5%;padding:3vh 0}h1{font:700 clamp(32px,3.7vw,62px)/1.32 STSong,"Songti SC",serif;letter-spacing:.04em;margin:24px 0 22px;text-wrap:balance}article p{font-size:clamp(16px,1.28vw,20px);color:#365464;max-width:28em;margin:0}.kicker{font-size:14px;font-weight:600;letter-spacing:.13em}.kicker:before{display:inline-block;content:"";background:#fa6134;height:.8em;width:.8em;border-radius:50%;margin-right:10px}aside{margin:2.2rem 0;padding-left:18px;border-left:2px solid #ee663a;font-size:15px}aside b{display:block;margin-bottom:4px}figure{margin:0;text-align:center}figure img{max-height:70vh;width:100%;object-fit:contain;display:block}figcaption{font-size:13px;color:#476477;letter-spacing:.1em;padding-top:10px}
+.controls button{border:1px solid #18374940;border-radius:50%;width:44px;height:44px;font-size:22px;line-height:1}button:hover,.controls button:last-child{background:#f86435;color:#102f42}.controls small{font-variant-numeric:tabular-nums}footer{flex-wrap:wrap;border-top:1px solid #16344726;border-bottom:0;font-size:14px}#tabs{display:flex;gap:8px 18px;flex-wrap:wrap}#tabs button[aria-current=true]{font-weight:700;box-shadow:inset 0 -3px #ed5c30}details{padding:18px 0 38px;color:#365464}summary{cursor:pointer}textarea{display:block;width:min(620px,100%);min-height:145px;padding:12px;font:inherit;border:1px solid #102f4250;background:#fffaf2;color:inherit}#copy{margin:12px 0}#apk{text-decoration:underline}
+@media(max-width:800px){header{padding:12px 0}.brand{gap:9px}.brand img{width:43px}.brand b{font-size:21px}.brand small{font-size:10px;letter-spacing:1px}.open{padding:8px 10px;font-size:14px}nav small{display:none}main{display:flex;flex-direction:column;gap:24px;align-items:stretch}h1{font-size:32px;margin:11px 0}aside{margin:1.1rem 0}.controls{justify-content:flex-start}figure img{max-height:none}#tabs{gap:5px 10px}footer{padding:14px 0}}
+
+#playfilm{color:#a64329;display:inline-flex;align-items:center;gap:10px;border:0;background:none;padding:8px 0 0;cursor:pointer;font:600 15px system-ui}
+#playfilm:before{content:"▶";display:grid;place-items:center;border-radius:50%;height:29px;width:29px;background:#f96337;color:#102f42;font-size:12px}
+#film{max-width:min(94vw,1150px);width:94vw;background:#0c2436;border:0;border-radius:16px;color:white;margin:auto;padding:10px}
+#film::backdrop{background:#041321ce}#film video{display:block;width:100%;max-height:76vh}#film form{text-align:right}#film button{color:white;background:transparent;cursor:pointer;border:none;font:16px system-ui;padding:10px 14px}
+</style>
+<div>
+<header><div class="brand"><img src="../mobile/store/play-icon.png" alt=""><div><b>溪水旁</b><small>多伦多华人福音堂</small></div></div><nav><small>同工内测　1.1.0</small><a class="open" href="../mobile/build/release/public/index.html" target="_blank" rel="noopener">打开应用 ↗</a></nav></header>
+<main><article aria-live="polite"><div class="kicker" id="section"></div><h1 id="title"></h1><p id="copytext"></p><aside><b>一起试试</b><span id="task"></span></aside>
+<button id="playfilm">播放 18 秒短片</button><div class="controls"><button id="prev" aria-label="上一页">←</button><small id="number"></small><button id="next" aria-label="下一页">→</button></div></article>
+<figure><a id="full" target="_blank" rel="noopener" style="padding:0"><img id="picture" alt=""></a><figcaption>点图放大　·　左右切换讲解</figcaption></figure></main>
+<footer><div id="tabs"></div><a id="apk" href="../mobile/build/release/StreamReader-test.apk" download>Android 测试包 ↓</a></footer>
+<details><summary>试用后，给编辑部留一条建议</summary><p>以下内容仅供复制，页面不会自动保存或发送。请勿填入私密笔记、邮箱或密码。</p>
+<textarea aria-label="反馈模板">溪水旁 1.1.0（4）
+设备、系统及网络情况
+我在哪一页，点了什么
+原本期待看到什么
+实际发生了什么
+最希望改善的一处</textarea>
+<button id="copy" class="open">复制反馈</button> <span role="status" id="status"></span></details>
+</div>
+<dialog id="film" aria-label="溪水旁产品短片"><form method="dialog"><button>关闭　×</button></form>
+<video src="media/ByTheStream.mp4" controls playsinline preload="none" aria-label="手机滑动与播放，平板时间线和地图，电脑主日信息。配音节选自诗篇第一篇和第二十三篇。"></video></dialog>
+<script>
+const film=document.getElementById('film'),movie=film.querySelector('video')
+document.getElementById('playfilm').onclick=()=>{film.showModal();movie.currentTime=0;movie.play().catch(()=>{})}
+film.onclose=()=>movie.pause()
+const slides=[
+ ['首页','手机-首页','把教会杂志，带在身边。','翻开《溪水旁》，先看看这周的聚会。下滑读一篇本期见证，或从上次停下的那节经文继续。','在首页左右滑动教会插画，点开聚会详情。轻点「溪水旁」回到首页。'],
+ ['读刊','期刊与阅读','从一篇见证读起','照片、文字和经文，连着弟兄姊妹的生活。字可以放大，晚上读也可以换成深色。','打开第 85 期《西班牙游记》，点开一张照片。收藏文章，再从「我的」找回它。'],
+ ['聆听','手机-聆听','把下一篇留给路上','杂志朗读、主日信息和圣经，放进同一张歌单。下载好的讲道，路上没有网络也能听。','点一段录音旁的「＋」，加入喜欢。试着建一张「通勤」歌单，再选一段主日信息。'],
+ ['播放条','播放器收起','收起播放条，继续听','让出页面底部的空间，文字就可以多读几行。锁屏后，用手机的媒体控制暂停和继续。','播放内置《西班牙游记》。点向下箭头，或在曲名上往下滑。点「聆听」的橙色图标恢复。'],
+ ['双语','中英文听经','一节中文，一节英文','读诗篇时，可以逐节对照，也能切换国语和英语朗读。高亮会依照录音进度跟随。','进入诗篇 23 篇，打开中英对照。联网切换朗读语言。英文朗读和离线译本文字略有区别。'],
+ ['笔记','经文与本机笔记','今天又读到这一节','同一句经文可以留下多次感悟。划线、标记和笔记存在当前设备，分享时由你决定发出哪些文字。','选诗篇 23 篇第 1 节，写两次感悟。在笔记中逐条打开，试试导出。请用测试文字。'],
+ ['时间与地点','圣经时空','保罗怎样抵达罗马？','转一转地球，从一次航行读回经文。把地点和时间放在一起，重温使徒的旅程。','在「圣经 → 时间线」选「使徒与教会」，找到「保罗前往罗马」。打开地图、放大，再点经文。'],
+ ['平板','平板-首页','围坐一起，读同一篇','把平板转过来，看看堂会消息和本期阅读怎样排在一起。大屏也适合两三个人一同读。','横竖转屏两次，检查插画顶端和人物是否完整，回到竖屏后字号是否恢复。'],
+ ['网页','网页-主日信息','把这一期介绍给小组','投影时打开网页，让大家一起选一篇想读的文章。分享结束前，听听大家在哪一步需要帮助。','点右上角「打开应用」。请一位同工独立找到一场聚会或一段主日信息，再用下方的模板记录反馈。']
+]
+const el=id=>document.getElementById(id)
+let at=0
+function show(n){
+ at=(n+slides.length)%slides.length
+ const [label,file,title,copy,task]=slides[at]
+ el('section').textContent='同工演示　/　'+label
+ el('title').textContent=title;el('copytext').textContent=copy;el('task').textContent=task
+ el('number').textContent=String(at+1).padStart(2,'0')+' / 09'
+ el('picture').alt=label+'界面效果图'
+ el('picture').src=el('full').href='../design/stream-05/'+file+'.png'
+ Array.from(el('tabs').children).forEach((btn,i)=>btn.setAttribute('aria-current',String(i===at)))
+}
+slides.forEach(([name],i)=>{const btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>show(i);el('tabs').append(btn)})
+el('prev').onclick=()=>show(at-1);el('next').onclick=()=>show(at+1)
+document.addEventListener('keydown',e=>{if(film.open||e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowRight')show(at+1);if(e.key==='ArrowLeft')show(at-1)})
+let point
+el('picture').ontouchstart=e=>{point=e.touches.length===1?e.touches[0]:null}
+el('picture').ontouchend=e=>{if(!point)return;const t=e.changedTouches[0],dx=point.clientX-t.clientX;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(point.clientY-t.clientY)*2)show(at+Math.sign(dx));point=null}
+el('copy').onclick=async()=>{const t=document.querySelector('textarea');t.select();try{await navigator.clipboard.writeText(t.value);el('status').textContent='已复制，请自行发送给负责人。'}catch{el('status').textContent='已选中，请手动复制。'}}
+show(0)
+</script></html>

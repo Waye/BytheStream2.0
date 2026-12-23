@@ -106,6 +106,7 @@ function scoreCandidate(
  *   - 简体（_s）才推荐
  */
 function isExcluded(c: CandidateArticle, favIds: Set<string>): boolean {
+  if (typeof c?.id !== 'string') return true;
   if (favIds.has(c.id)) return true;
   if (c.category && (c.category.includes('封面') || c.category.includes('簡介'))) return true;
   if (!c.id.endsWith('_s')) return true;

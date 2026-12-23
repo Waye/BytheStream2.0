@@ -1,24 +1,12 @@
-import React, { useEffect, useRef, useCallback, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, useWindowDimensions } from 'react-native';
 import Slider from '@react-native-community/slider';
-import { Audio, AVPlaybackStatus } from 'expo-av';
 import { router } from 'expo-router';
-import { useApolloClient } from '@apollo/client';
 
 import { useAppStore } from '../store';
 import { useTheme, radius, spacing, fontSize } from '../theme';
-import { GET_AUDIO_EPISODE, GET_ARTICLE } from '../graphql/queries';
-
-const AUDIO_BASE_URL = 'http://localhost:8090';
-
-const WELCOME_TRACK = {
-  id: 'welcome:_welcome',
-  title: '溪水旁 · 欢迎',
-  author: '编辑部',
-  volume: 0,
-  mins: 1,
-  category: '',
-};
+import { connectPlayer, seek } from '../playback/engine';
+import { parseChapter } from '../scripture/catalog';
 
 function fmt(sec: number): string {
   if (!isFinite(sec) || sec < 0) return '00:00';
@@ -38,163 +26,16 @@ export function MiniPlayer({ onOpenQueue, bottomInset = 0 }: { onOpenQueue?: () 
   const togglePlay = useAppStore(s => s.togglePlay);
   const next = useAppStore(s => s.next);
   const prev = useAppStore(s => s.prev);
-  const user = useAppStore(s => s.user);
+  useEffect(connectPlayer, []);
 
   const audioPosition = useAppStore(s => s.audioPosition);
   const audioDuration = useAppStore(s => s.audioDuration);
   const audioLoading = useAppStore(s => s.audioLoading);
   const audioError = useAppStore(s => s.audioError);
-  const setAudioStatus = useAppStore(s => s.setAudioStatus);
-  const setAudioLoading = useAppStore(s => s.setAudioLoading);
-  const setAudioError = useAppStore(s => s.setAudioError);
-
-  const soundRef = useRef<Audio.Sound | null>(null);
-  const currentTrackIdRef = useRef<string | null>(null);
-  const client = useApolloClient();
-
-  // 拖动进度时用的本地状态（避免状态回弹）
   const [seeking, setSeeking] = useState(false);
   const [seekValue, setSeekValue] = useState(0);
-
-  const queueTrack = currentIdx >= 0 ? queue[currentIdx] : undefined;
-  const track = queueTrack || (!user ? WELCOME_TRACK : undefined);
-
-  const onStatusUpdate = useCallback((status: AVPlaybackStatus) => {
-    if (!status.isLoaded) {
-      if ('error' in status && status.error) setAudioError(String(status.error));
-      return;
-    }
-    if (!seeking) {
-      setAudioStatus(
-        (status.positionMillis ?? 0) / 1000,
-        (status.durationMillis ?? 0) / 1000,
-      );
-    }
-    if (status.didJustFinish && !status.isLooping) next();
-  }, [next, setAudioStatus, setAudioError, seeking]);
-
-  // 切换音轨
-  useEffect(() => {
-    if (!track) {
-      currentTrackIdRef.current = null;
-      return;
-    }
-    if (currentTrackIdRef.current === String(track.id)) return;
-    currentTrackIdRef.current = String(track.id);
-
-    let cancelled = false;
-    setAudioError(null);
-    setAudioLoading(true);
-
-    (async () => {
-      if (soundRef.current) {
-        try { await soundRef.current.unloadAsync(); } catch {}
-        soundRef.current = null;
-      }
-
-      try {
-        let url: string | undefined;
-
-        if (String(track.id).startsWith('welcome:')) {
-          url = `${AUDIO_BASE_URL}/_welcome.mp3`;
-        } else {
-          const queryId = String(track.id).includes(':')
-            ? String(track.id)
-            : `${track.volume}:${track.id}`;
-          const { data } = await client.query({
-            query: GET_AUDIO_EPISODE,
-            variables: { id: queryId },
-            fetchPolicy: 'network-only',
-          });
-          url = data?.audioEpisode?.streamUrl;
-        }
-
-        if (!url) {
-          if (!cancelled) {
-            setAudioError('这篇文章还没有音频');
-            setAudioLoading(false);
-          }
-          return;
-        }
-        if (cancelled) return;
-
-        const { sound } = await Audio.Sound.createAsync(
-          { uri: url },
-          { shouldPlay: playing },
-          onStatusUpdate,
-        );
-
-        if (cancelled) {
-          await sound.unloadAsync();
-          return;
-        }
-
-        soundRef.current = sound;
-        setAudioLoading(false);
-
-        // 预取文章详情到 Apollo cache,用户点标题时瞬间显示
-        if (track && !String(track.id).startsWith('welcome:')) {
-          const rawSlug = String(track.id).replace(/^\d+:/, '');
-          const character = rawSlug.endsWith('_t') ? 'traditional' : 'simplified';
-          client.query({
-            query: GET_ARTICLE,
-            variables: { volume: track.volume, slug: rawSlug, character },
-            fetchPolicy: 'cache-first',
-          }).catch(() => {});
-        }
-      } catch (e: any) {
-        if (!cancelled) {
-          setAudioError(e?.message || '音频加载失败');
-          setAudioLoading(false);
-        }
-      }
-    })();
-
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [track?.id]);
-
-  useEffect(() => {
-    const snd = soundRef.current;
-    if (!snd) return;
-    (async () => {
-      try {
-        if (playing) await snd.playAsync();
-        else await snd.pauseAsync();
-      } catch {}
-    })();
-  }, [playing]);
-
-  useEffect(() => {
-    Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: false,
-      shouldDuckAndroid: true,
-    }).catch(() => {});
-
-    return () => {
-      soundRef.current?.unloadAsync().catch(() => {});
-    };
-  }, []);
-
-  if (!track) {
-    // 已登录但队列为空 — 占位条(可以改成完全不显示)
-    return (
-      <View style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0,
-        backgroundColor: theme.bgElevated,
-        borderTopWidth: 1, borderTopColor: theme.borderSoft,
-        paddingHorizontal: isMobile ? spacing.md : spacing.xl,
-        paddingVertical: spacing.md,
-        paddingBottom: (isMobile ? spacing.md : spacing.md) + bottomInset,
-      }}>
-        <Text style={{ color: theme.textSecondary, fontSize: fontSize.small }}>
-          队列为空 · 从任一文章点 + 加入
-        </Text>
-      </View>
-    );
-  }
-
+  const track = queue[currentIdx];
+  if (!track) return null;
   const sliderValue = seeking ? seekValue : audioPosition;
 
   return (
@@ -218,9 +59,7 @@ export function MiniPlayer({ onOpenQueue, bottomInset = 0 }: { onOpenQueue?: () 
           onValueChange={(v) => setSeekValue(v)}
           onSlidingComplete={async (v) => {
             setSeeking(false);
-            try {
-              await soundRef.current?.setPositionAsync(v * 1000);
-            } catch {}
+            seek(v);
           }}
           disabled={!audioDuration}
         />
@@ -236,7 +75,9 @@ export function MiniPlayer({ onOpenQueue, bottomInset = 0 }: { onOpenQueue?: () 
         <Pressable
           onPress={() => {
             if (!track) return;
-            if (String(track.id).startsWith('welcome:')) return;
+            const c = parseChapter(track.id);
+            if (c) return router.navigate({pathname:'/bible',params:c});
+            if (track.id.startsWith('pod-')) return router.navigate('/listen');
             router.push(`/article/${encodeURIComponent(String(track.id))}`);
           }}
           style={{ flex: 1, minWidth: 0, marginRight: spacing.md }}
@@ -262,13 +103,13 @@ export function MiniPlayer({ onOpenQueue, bottomInset = 0 }: { onOpenQueue?: () 
 
         {/* 控制按钮 */}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <IconBtn onPress={prev} theme={theme}>
+          <IconBtn onPress={()=>{if(currentIdx>0)prev();else seek(0)}} theme={theme}>
             <PrevIcon color={theme.textPrimary} />
           </IconBtn>
 
           <Pressable
             onPress={togglePlay}
-            disabled={audioLoading}
+            accessibilityLabel={playing?'暂停':'播放'}
             style={{
               width: 44, height: 44, borderRadius: 22,
               alignItems: 'center', justifyContent: 'center',
@@ -283,7 +124,7 @@ export function MiniPlayer({ onOpenQueue, bottomInset = 0 }: { onOpenQueue?: () 
                 : <PlayIcon color={theme.onBrand} />}
           </Pressable>
 
-          <IconBtn onPress={next} theme={theme}>
+          <IconBtn onPress={() => {if(currentIdx+1<queue.length) next()}} theme={theme}>
             <NextIcon color={theme.textPrimary} />
           </IconBtn>
 

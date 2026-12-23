@@ -1,0 +1,8 @@
+/Site/
+/build/
+/*.apk
+/ios/*/xcuserdata/
+/ios/*/project.xcworkspace/xcuserdata/
+*.keystore
+*.idsig
+.DS_Store
