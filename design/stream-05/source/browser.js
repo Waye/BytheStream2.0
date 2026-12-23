@@ -229,12 +229,15 @@ async function connect(automatic=false){
  }
  connecting=true
  const startNav=navVersion,c=character()
+ let stage='volumes',started=Date.now()
  if(!automatic)msg('正在连接期刊服务…')
  try{
   const result=await gql('volumes')
-  const volumes=result.volumes.filter(v=>Number.isInteger(v.id)&&v.id>0).sort((a,b)=>b.id-a.id)
+  const volumes=readerVolumes(result.volumes)
+  if(globalThis.streamDev)console.info('Reader catalog',Date.now()-started,'ms',volumes.length,'issues',result.volumes.length,'records')
   const first=volumes[0]?.id
   if(!first||first!==result.latestVolume)throw Error('empty')
+  stage='volume';started=Date.now()
   const issue=await gql('volume',{v:first,c})
   if(!issue.volume||!issue.articlesByVolume?.length)throw Error('empty')
   if(c!==character())return
@@ -253,7 +256,10 @@ async function connect(automatic=false){
   save();render()
   if(['reader','issue','home','spread','shelf','search','favorites'].includes(S.page))await loadRoute(++navVersion)
   if(!automatic&&S.online)msg('已连接期刊服务 · 第 '+first+' 期')
- }catch{if(!S.online)msg('期刊服务未连接，继续使用离线原稿')}
+ }catch(error){
+  if(globalThis.streamDev)console.warn('Reader connection',stage,Date.now()-started,error.name,/^HTTP \d+$/.test(error.message)?error.message:'')
+  if(!S.online)msg('期刊服务未连接，继续使用离线原稿')
+ }
  finally{connecting=false}
 }
 let playbackToken=0

@@ -26,6 +26,19 @@ async function check(){
  assert.equal(graphCache.size,48)
  for(let i=0;i<30;i++)await gql('article',{v:i,slug:'x'.repeat(50000)})
  assert(size()<=2097152&&graphCache.size<30)
+ // Simulate a deadline without waiting in real time. Only the catalog retries,
+ // and concurrent readers must share that retry as well as the first request.
+ const deadlines=[]
+ const slow=vm.createContext({URL,AbortController,clearTimeout,setTimeout:(fn,delay)=>{deadlines.push(delay);fn()},
+  fetch:async(_,options)=>{throw options.signal.reason}})
+ vm.runInContext(source('data')+'\n;globalThis.read=gql',slow)
+ const failed=await Promise.allSettled(Array.from({length:100},()=>slow.read('volumes')))
+ assert(failed.every(x=>x.status==='rejected'&&x.reason.name==='AbortError'))
+ assert.deepEqual(deadlines,[20000,20000])
+ await assert.rejects(slow.read('article'),{name:'AbortError'})
+ assert.deepEqual(deadlines,[20000,20000,6000])
+ slow.fetch=async()=>({ok:true,json:async()=>({data:{latestVolume:86}})})
+ assert.equal((await slow.read('volumes')).latestVolume,86)
  const wrap=()=>lines('我们在天上的父啊！',90,18)
  const text=wrap().join('');wrap().pop();assert.equal(wrap().join(''),text)
  for(let i=0;i<1000;i++)lines(String(i),55,22)

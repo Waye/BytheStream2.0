@@ -46,7 +46,7 @@ try {
    return {ok:res.statusCode===200,status:res.statusCode,json:()=>res.json()}
   }
  })
- const {gql,queries}=vm.runInContext(fs.readFileSync(new URL('design/stream-05/source/data.js',root),'utf8')+'\n;({gql,queries})',ctx)
+ const {gql,queries,readerVolumes}=vm.runInContext(fs.readFileSync(new URL('design/stream-05/source/data.js',root),'utf8')+'\n;({gql,queries,readerVolumes})',ctx)
  if(contracts){
   const {parse,validate}=await import('graphql')
   await server.ready()
@@ -60,8 +60,10 @@ try {
   console.log('PASS schema • 5 client operations, guest only. Database not accessed.')
  }else{
   stage='volumes'
-  const {latestVolume:v,volumes}=await gql(stage)
-  assert(v>0&&volumes.some(x=>x.id===v))
+  const start=Date.now()
+  const {latestVolume:v,volumes:records}=await gql(stage)
+  const catalogMs=Date.now()-start,volumes=readerVolumes(records)
+  assert(v>0&&volumes[0]?.id===v)
   stage='volume'
   const c='simplified'
   const {volume,articlesByVolume:rows}=await gql(stage,{v,c})
@@ -76,10 +78,11 @@ try {
   stage='audio'
   const {audioEpisodes}=await gql(stage,{v})
   assert(Array.isArray(audioEpisodes))
-  assert.equal(calls,5)
+  const requests=calls
+  assert(requests===5||requests===6,'Unexpected request count')
   await gql('article',{slug,v})
-  assert.equal(calls,5)
-  console.log('PASS',endpoint?'HTTPS GraphQL':'MongoDB → GraphQL',{issues:volumes.length,latest:v,articles:rows.length,paragraphs:article.content.length,searchHits:search.total,recordings:audioEpisodes.length,requests:calls})
+  assert.equal(calls,requests,'Article cache missed')
+  console.log('PASS',endpoint?'HTTPS GraphQL':'MongoDB → GraphQL',{catalogRecords:records.length,issues:volumes.length,catalogMs,latest:v,articles:rows.length,paragraphs:article.content.length,searchHits:search.total,recordings:audioEpisodes.length,requests})
   if(run){
    stage='local preview'
    await server.listen({host:'127.0.0.1',port:4000})

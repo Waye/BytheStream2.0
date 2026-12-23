@@ -175,6 +175,15 @@ async function buildVolume(volNum: number, loaders: Loaders): Promise<GqlVolume 
   };
 }
 
+// The reader asks for latestVolume and volumes together. Share the distinct
+// query and use the exact same sorted list for both parts of the response.
+function catalogNumbers(): Promise<number[]> {
+  return cached('catalog-numbers', async () => {
+    const values = await col<TocDoc>('TableOfContents').distinct('volume');
+    return values.map(v => parseInt(v, 10)).filter(Number.isFinite).sort((a, b) => b - a);
+  }, 60);
+}
+
 // ─────────────────────────── resolvers ───────────────────────────
 export const resolvers = {
   Query: {
@@ -208,63 +217,40 @@ export const resolvers = {
       _: unknown,
       { offset, limit }: { offset: number; limit: number },
     ) => {
-      return cached(`vols:${offset}:${limit}`, async () => {
-        const allVols = await col<TocDoc>('TableOfContents').distinct('volume') as string[];
-        const sorted = [...allVols]
-          .map(v => parseInt(v, 10))
-          .filter(n => !Number.isNaN(n))
-          .sort((a, b) => b - a);
-
-        const page = sorted.slice(offset, offset + limit);
-        const pageStrs = page.map(String);
-
-        const tocs = await col<TocDoc>('TableOfContents')
-          .find({ volume: { $in: pageStrs }, character: 'simplified' })
-          .toArray();
-
-        const articles = await col<ArticleDoc>('Articles')
-          .find({ volume: { $in: pageStrs }, id: { $regex: /_s$/ } })
-          .toArray();
-
-        const countAgg = pageStrs.map(vs => ({
-          _id: vs,
-          count: articles.filter(a => a.volume === vs).length,
-        }));
-
-        const coverDocs = pageStrs
-          .map(vs => {
-            const arts = articles.filter(a => a.volume === vs);
-            const cover = arts.find(a =>
-              (a.category && (a.category.includes('封面') || a.category.includes('簡介'))) ||
-              a.id.includes('cover') || a.id.includes('fengmian')
-            );
-            return cover || null;
-          })
-          .filter(Boolean) as ArticleDoc[];
-
-        return page.map(v => {
-          const vs = String(v);
-          const tc = tocs.find(t => t.volume === vs);
-          const ca = countAgg.find(c => c._id === vs);
-          const coverDoc = coverDocs.find(d => d.volume === vs);
+      const page = (await catalogNumbers()).slice(offset, offset + limit);
+      if (!page.length) return [];
+      return cached('catalog-page:' + page.join(','), async () => {
+        const volume = { $in: page.map(String) };
+        const simplified = { volume, id: { $regex: /_s$/ } };
+        const articles = col<ArticleDoc>('Articles');
+        // Never transfer every article body from Atlas just to count the issues.
+        const [tocs, rows, covers] = await Promise.all([
+          col<TocDoc>('TableOfContents').find({ volume, character: 'simplified' },
+            { projection: { _id: 0, volume: 1, subtitle: 1 } }).toArray(),
+          articles.find(simplified, { projection: { _id: 0, volume: 1 } }).toArray(),
+          articles.find({
+            ...simplified,
+            $or: [{ category: { $regex: /封面|簡介/ } }, { id: { $regex: /cover|fengmian/ } }],
+          }, { projection: { _id: 0, volume: 1, id: 1, content: 1 } }).toArray(),
+        ]);
+        const counts = new Map<string, number>();
+        for (const row of rows) counts.set(row.volume, (counts.get(row.volume) || 0) + 1);
+        return page.map(id => {
+          const vs = String(id);
+          const cover = covers.find(a => a.volume === vs);
           return {
-            id: v,
-            subtitle: tc?.subtitle || '',
-            count: ca?.count || 0,
-            coverSlug: coverDoc?.id || null,
-            coverImage: coverDoc ? extractFirstImage(coverDoc.content) : null,
+            id,
+            subtitle: tocs.find(t => t.volume === vs)?.subtitle || '',
+            count: counts.get(vs) || 0,
+            coverSlug: cover?.id || null,
+            coverImage: extractFirstImage(cover?.content),
             articles: [],
           };
         });
       }, 60);
     },
 
-    latestVolume: async () => {
-      return cached('latest-vol', async () => {
-        const allVols = await col<TocDoc>('TableOfContents').distinct('volume') as string[];
-        return Math.max(0,...allVols.map(v => parseInt(v, 10) || 0));
-      }, 60);
-    },
+    latestVolume: async () => Math.max(0, (await catalogNumbers())[0] ?? 0),
 
     search: async (
       _: unknown,

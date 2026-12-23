@@ -12,6 +12,12 @@ const queries={
 };
 // Public, read-only operations. No disk writes. Search is coalesced only during a request.
 const graphTTL={volumes:60000,volume:300000,article:300000,audio:60000}
+// A cold catalog reads metadata across the whole archive. Keep the local issue
+// usable while it loads, without slowing down search and article failures.
+const graphTimeout={volumes:20000,volume:12000}
+function readerVolumes(rows){
+ return rows.filter(v=>Number.isInteger(v.id)&&v.id>0).sort((a,b)=>b.id-a.id)
+}
 const graphCache=new Map(),graphPending=new Map()
 let graphBytes=0
 function evictGraph(key){
@@ -28,7 +34,12 @@ async function gql(op,variables={}){
  }
  let pending=graphPending.get(key)
  if(!pending){
-  pending=requestGraph(op,variables).then(data=>{
+  pending=requestGraph(op,variables).catch(error=>{
+   // An expired catalog cache can still be filling on the server. Retry only
+   // the idempotent catalog timeout, within the same shared pending request.
+   if(op==='volumes'&&error.name==='AbortError')return requestGraph(op,variables)
+   throw error
+  }).then(data=>{
    const json=JSON.stringify(data),ttl=graphTTL[op],size=2*(json.length+key.length)
    evictGraph(key)
    if(ttl&&size<=524288&&data.article!==null){
@@ -43,7 +54,7 @@ async function gql(op,variables={}){
 }
 async function requestGraph(op,variables){
 
- const abort=new AbortController(), timer=setTimeout(()=>abort.abort(),6000);
+ const abort=new AbortController(), timer=setTimeout(()=>abort.abort(),graphTimeout[op]??6000);
  try{
   const r=await fetch(graph,{method:'POST',headers:{'content-type':'application/json'},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:abort.signal,body:JSON.stringify({query:queries[op],variables})});
   if(!r.ok)throw Error('HTTP '+r.status);

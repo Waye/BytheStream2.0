@@ -17,8 +17,8 @@ const docs=snapshot.issues.flatMap(i=>i.arts)
 const toc=snapshot.issues.map(({toc:t})=>({volume:t.volume,character:t.character,subtitle:t.subtitle||t.theme||''}))
 const convert=t=>Array.from(t||'',c=>snapshot.hant[c]||c).join('')
 const variants=docs.map(d=>({...d,id:d.id.replace(/_s$/,'_t'),character:'traditional',title:convert(d.title),author:convert(d.author),category:convert(d.category),content:d.content.map(l=>l.startsWith('<')?l:convert(l))}))
-const tables={Articles:[...docs,...variants],TableOfContents:toc}
-let dbReads=0
+const tables={Articles:[...docs,...variants],TableOfContents:[...toc,{volume:'0',character:'simplified',subtitle:''}]}
+let dbReads=0,distinctReads=0,bodyReads=0
 function matches(d,filter){
  return Object.entries(filter).every(([key,v])=>{
   if(key==='$or')return v.some(f=>matches(d,f))
@@ -32,11 +32,16 @@ function matches(d,filter){
 function collection(name){
  const rows=tables[name];assert(rows,'unexpected collection: '+name)
  return {
-  async distinct(key){dbReads++;return [...new Set(rows.map(d=>d[key]))]},
+  async distinct(key){dbReads++;distinctReads++;return [...new Set(rows.map(d=>d[key]))]},
   async countDocuments(filter){dbReads++;return rows.filter(d=>matches(d,filter)).length},
-  find(filter){
+  find(filter,{projection}={}){
    dbReads++;const selected=rows.filter(d=>matches(d,filter));let start=0,max=selected.length
-   return {skip(n){start=n;return this},limit(n){max=n;return this},async toArray(){return structuredClone(selected.slice(start,start+max))}}
+   const project=row=>projection?Object.fromEntries(Object.entries(row).filter(([key])=>projection[key])):row
+   return {skip(n){start=n;return this},limit(n){max=n;return this},async toArray(){
+    const result=selected.slice(start,start+max).map(project)
+    bodyReads+=result.filter(row=>row.content).length
+    return structuredClone(result)
+   }}
   }
  }
 }
@@ -68,9 +73,15 @@ try{
  }
  const ctx=vm.createContext({URL,setTimeout,clearTimeout,AbortController,streamGraph:'http://127.0.0.1:4000/graphql',
   fetch:async(url,opts)=>{assert.equal(opts.method,'POST');const r=await inject(opts.body);return {ok:true,json:async()=>r}}})
- const {gql,normalize}=vm.runInContext(fs.readFileSync(path.join(root,'design/stream-05/source/data.js'),'utf8')+'\n;({gql,normalize})',ctx)
- const {volumes,latestVolume:v}=await gql('volumes')
+ const {gql,normalize,readerVolumes}=vm.runInContext(fs.readFileSync(path.join(root,'design/stream-05/source/data.js'),'utf8')+'\n;({gql,normalize,readerVolumes})',ctx)
+ const {volumes:records,latestVolume:v}=await gql('volumes')
+ const volumes=readerVolumes(records)
+ assert.equal(records.length,toc.length+1)
+ assert.equal(records.at(-1).id,0);assert.equal(records.at(-1).count,0)
  assert.equal(v,85);assert.equal(volumes.length,toc.length)
+ assert.equal(distinctReads,1)
+ assert.equal(bodyReads,volumes.length,'Only one cover document per fixture issue should include content')
+ console.log('PASS catalog', {records:records.length,issues:volumes.length,distinctReads,bodyReads})
  const c='simplified',slug='11_li_s'
  const {articlesByVolume:rows}=await gql('volume',{v,c})
  assert.equal(rows.length,14)
@@ -89,9 +100,10 @@ try{
  const second=await gql('search',{q:'祷告',c,offset:10})
  assert(second.search.articles.length>0&&!second.search.articles.some(x=>search.articles.some(a=>x.id===a.id)))
  let checked=0,empty=0,photos=0,covers=0,labelsOnly=0
- for(const {id,count,coverImage} of volumes){
+ for(const {id,count,coverImage,coverSlug} of volumes){
   if(coverImage)covers++
   const {volume,articlesByVolume:items}=await gql('volume',{v:id,c})
+  assert.equal(coverImage,volume.coverImage);assert.equal(coverSlug,volume.coverSlug)
   assert.equal(volume.id,id);assert.equal(items.length,count)
   const expected=docs.filter(d=>+d.volume===id)
   assert.equal(items.length,expected.length)

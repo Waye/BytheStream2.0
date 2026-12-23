@@ -30,7 +30,9 @@ node build.cjs
 
 在 Mac 双击 [Check-GraphQL.command](../mobile/Check-GraphQL.command)。它检查依赖，构建开发网页，用原服务的 Fastify、Mercurius、解析器、DataLoader 和同一份客户端查询做只读验收。连库通过后打开 [本机预览](http://127.0.0.1:4000/)，保持终端运行。网页和接口同源，开发版自动接入。按 Ctrl+C 停止服务。脚本不会建索引、导入数据、修改用户或启用登录。
 
-- `PASS` 列出期数、最新期号、目录篇数、正文段数、搜索命中数和录音数。首次五个请求完成后，重复读取正文须命中客户端缓存。录音为 0 时另查 TTS 索引和媒体域名。
+- `PASS` 中的 `catalogRecords` 是目录返回条数，`issues` 是应用展示的正整数期号数量。例子中，87 条记录包含第 0 期的空条目，书架显示 86 期。`catalogMs` 是这次总目录查询耗时，单位是毫秒。
+- `latest` 和 `articles` 是最新期号及该期目录条数。`paragraphs` 只统计抽查的一篇原文。`searchHits` 是「祷告」的搜索结果数。`recordings` 只统计最新一期在服务端 TTS 索引中的录音，主日讲道、圣经朗读及其他期数不计入。该数字无法判断音频文件能否播放。
+- 五类读取通常共发 5 次请求。目录超时重试一次时为 6 次。重复读取同一篇正文必须命中客户端缓存。若前端刚打开时显示随包期刊，可稍候再查看「菜单 → 关于与数据」。修改服务端源码后须在运行预览的终端按 Ctrl+C，再启动脚本。
 - 在「关于与数据」确认显示 GraphQL 和期数。切到随包范围外的一期，打开正文和图片。切换简繁、搜索、收藏后回到离线版，核对原有播放进度和收藏。网络图片走原刊 CDN，单独检查图片加载。
 - `FAIL MongoDB` 先看 DNS、Atlas 集群状态、网络访问名单和只读凭据。`FAIL volumes` 或 `FAIL volume` 核对库名、期号类型、Articles 与 TableOfContents。`FAIL search` 检查全文索引。验收程序不会代建索引。
 - 只验证查询定义时在 server 目录运行 `npm run build && node verify-reader.mjs --contract`。该结果不代表已从数据库取回内容。
