@@ -1,13 +1,11 @@
 // Build the native asset graph from the same editorial master as the archival reader.
 const fs = require('node:fs')
 const path = require('node:path')
-const vm = require('node:vm')
 const zlib = require('node:zlib')
 const esbuild = require('esbuild')
 const master = path.resolve(__dirname, '../../design/stream-05')
 const dest = path.resolve(__dirname, '../src/generated')
 const read = (name) => fs.readFileSync(path.join(master, name))
-const source = (name) => read('source/' + name + '.js').toString('utf8')
 fs.mkdirSync(dest, { recursive: true })
 function save(file, value) {
   const out = path.join(dest, file)
@@ -72,11 +70,13 @@ json(
   'lengths',
   scripture[0].map((b) => b.map((c) => c.length)),
 )
-const atlas = vm.runInNewContext(
-  source('atlas').split('const atlasRef=')[0] + '\n;({atlasEvents,atlasEras,atlasPlaces})',
-)
+const atlas = JSON.parse(read('catalog/atlas.json'))
 json('atlas', atlas)
-const rings = vm.runInNewContext(source('coasts') + '\n;atlasLand()')
+const rings = JSON.parse(read('catalog/coasts.json'))
+save(
+  'coastLicense.ts',
+  'export default ' + JSON.stringify(read('catalog/COASTS-LICENSE.txt').toString('utf8')) + '\n',
+)
 const js = esbuild.buildSync({
   entryPoints: [path.join(__dirname, 'globe.ts')],
   bundle: true,

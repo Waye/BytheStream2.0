@@ -110,7 +110,7 @@ test('SQLite revision guard and atomic restore', () => {
   assert.match(out, /active\|two\|2\nbackup\|one\|1/)
 })
 test('66 books, 1189 chapters, bilingual text, valid routes and links', () => {
-  const { pair, cues, at } = require('../lib/scripture/sync')
+  const { pair, cues, at } = load('lib/scripture/sync.ts')
   const { atlasEvents, atlasPlaces } = require('../src/generated/atlas.json')
   const lengths = require('../src/generated/lengths.json')
   assert.equal(lengths.length, 66)
@@ -458,4 +458,61 @@ test('public catalog writes coalesce, ignore private data, skip identical snapsh
   await tick()
   assert.equal(writes, 1)
   assert.equal(saved, null)
+})
+
+test('timeline references exist in all three bundled Bibles and routes cover every place', () => {
+  const { atlasEvents, atlasPlaces } = require('../src/generated/atlas.json')
+  const visited = new Set()
+  assert.ok(atlasEvents.length && Object.keys(atlasPlaces).length)
+  for (const event of atlasEvents) {
+    const [book, chapter, first, last = first] = event.ref
+    const texts = JSON.parse(
+      fs.readFileSync('lib/scripture/text/book' + String(book).padStart(2, '0') + '.bts'),
+    )
+    texts.push(JSON.parse(fs.readFileSync('src/generated/traditional' + book + '.bts')))
+    assert.equal(texts.length, 3)
+    assert.ok(first > 0 && first <= last)
+    for (const text of texts) {
+      for (let verse = first; verse <= last; verse++)
+        assert.ok(text[chapter - 1]?.[verse - 1]?.trim(), event.title + ' verse ' + verse)
+    }
+    for (const place of event.route) {
+      const [lon, lat] = atlasPlaces[place]
+      assert.ok(Math.abs(lon) <= 180 && Math.abs(lat) <= 90, place)
+      visited.add(place)
+    }
+  }
+  assert.deepEqual([...visited].sort(), Object.keys(atlasPlaces).sort())
+})
+
+test('narration export uses the reader text and rejects stale, unapproved or misplaced tracks', (t) => {
+  const { bundled, articles, attach } = require('../../mobile/tools/audio.cjs')
+  const rows = articles(bundled())
+  assert.ok(rows.length)
+  assert.equal(new Set(rows.map((a) => a.id)).size, rows.length)
+  const article = rows.find((a) => a.id === '85:1_prayer_s')
+  assert.ok(article.text.startsWith(article.title + '\n'))
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'reader-audio-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'published.json')
+  const base = 'https://media.example.org/reader-v1'
+  const track = {
+    path: 'volume_85/1_prayer_s.mp3',
+    text_sha256: article.text_sha256,
+    approved: true,
+    sha256: 'a'.repeat(64),
+    duration_seconds: 61,
+  }
+  const check = (patch) => {
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ prefix: 'reader-v1', done: { [article.id]: { ...track, ...patch } } }),
+    )
+    const audio = {}
+    attach(base, file, audio, bundled())
+    return audio[article.id]
+  }
+  assert.deepEqual(check({}), { sec: 61, url: base + '/' + track.path })
+  for (const change of [{ approved: false }, { text_sha256: 'b'.repeat(64) }, { path: '../track.mp3' }])
+    assert.throws(() => check(change), /Unapproved/)
 })

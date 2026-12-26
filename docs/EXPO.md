@@ -1,6 +1,6 @@
 # 溪水旁 Preview · 开发与内测
 
-同一套 React Native 页面供 iPhone、iPad、Android 和 Web 使用。进入首页就能试读，不用登录。原有 WebView 版仍在 `mobile/`，用于对照和迁移。两个 App 可以并存，请先保留旧版及其本机资料。
+同一套 React Native 页面供 iPhone、iPad、Android 和 Web 使用。进入首页就能试读，不用登录。旧 WebView 页面代码已归档到迁移分支的 `a7b347f`，原生地图仍用独立 WebView。两个 App 可以并存，请先保留旧版及其本机资料。
 
 ## 在这台 Mac 上继续
 
@@ -40,7 +40,7 @@ bash ~/Desktop/BytheStream2.0/xishuipang-flat/Check-OPPO.command
 
 ### 账号入口
 
-「我的 → 登录」和「个人设置 → 用户登录」进入同一页面。预览默认只读，Google、Facebook 和邮箱显示锁形图标，可查看未开放提示，再选择继续以访客身份阅读。登录服务开启后按[账号与密钥待办](OPERATIONS.md#四账号与密钥待办)验证授权、验证码与退出。本机笔记、歌单及收藏始终随设备保存，退出账号不会清除这些记录。
+「我的 → 登录」和「个人设置 → 用户登录」进入同一页面。预览默认只读，Google、Facebook 和邮箱显示锁形图标，可查看未开放提示，再选择继续以访客身份阅读。登录服务开启后按[账号与密钥待办](OPERATIONS.md)验证授权、验证码与退出。本机笔记、歌单及收藏始终随设备保存，退出账号不会清除这些记录。
 
 ### iPhone 与 iPad 真机
 
@@ -92,7 +92,7 @@ bash Preview.command
 
 ### 安全迁移
 
-1. 在已更新的旧版「关于溪水旁」点「导出到新版溪水旁」。若没有该选项，先更新旧版的开发预览，勿卸载旧 App。整个备份含私人笔记，只在自己的设备上传递。
+1. 在已更新的旧版「关于溪水旁」点「导出到新版溪水旁」。若没有该选项，请技术同工从含迁移历史的仓库运行 `git worktree add --detach ../StreamReader-history a7b347f`，在独立目录按当时的说明更新旧版，勿卸载旧 App。整个备份含私人笔记，只在自己的设备上传递。
 2. 新版先暂停音频，在「我的 → 迁移资料」复制当前资料自留一份。粘贴旧备份后核对数量，再点「备份当前资料并合并」。
 3. 核对同一节经文的多条笔记、设备名、标记、收藏、喜欢和自建歌单，退出并重开后再看一次。合并保留本机设备名、天气偏好和已有播放进度。需要时可两次确认还原上次导入前资料。只保留最近一次事务备份。
 4. 同一存储区的旧版数据首次启动会尝试自动读取。不同应用标识或不同网页来源不能互读，需手动导入。离线文件、账号凭据不会迁移，音频需重新下载。确认成功后清理剪贴板。
@@ -100,7 +100,7 @@ bash Preview.command
 ## 只读数据与部署
 
 - 本机只读验收只从 `server/.env` 取 `MONGO_URI`、`MONGO_DB`，以具备读取权限的账号连接 MongoDB Atlas。仅把服务的公开地址写入客户端。不要提交 .env、数据库凭据或 R2 密钥。
-- 本轮真实只读验收得到 87 条目录记录、86 期有效期刊，第 86 期 10 篇，搜索「祷告」命中 125 篇。最新一期有声条目为 0。两段随包试听和教会主日音频属于其他来源。目录冷启动的一次测量为 26.8 秒，不能当作稳定性能指标。
+- 此前真实只读验收得到 87 条目录记录、86 期有效期刊，第 86 期 10 篇，搜索「祷告」命中 125 篇。最新一期有声条目为 0。两段随包试听和教会主日音频属于其他来源。目录冷启动的一次测量为 26.8 秒，不能当作稳定性能指标。
 - 生产型测试服务在 `server` 目录用 `npm run build && npm start`，按需设置 `REDIS_URL`，未配置时使用内存缓存。限制 `CORS_ORIGINS` 为实际网页来源，默认保持访客模式。Google、Facebook、邮箱凭据按[部署手册](OPERATIONS.md)更新，认证流程需复测。
 - 期刊配音沿用[RTX 5070 上的 IndexTTS 与 Cloudflare R2 流程](TTS.md)。合成、校对、确认上传和音频索引更新后，再为服务配置 `AUDIO_STATE_PATH` 与 `AUDIO_BASE_URL`。在有录音的期数核对 GraphQL、首播和拖动进度。预览不会代替同工审听或自动上传。
 - 网页构建前将 `EXPO_PUBLIC_GRAPHQL_URL` 设置为有权限使用的 HTTPS 地址，路径以 `/graphql` 结尾。执行 `npm run export:web`，把 `dist/` 放在支持将页面路由回退到 index.html 的静态服务。未设置地址的发布构建只使用随包期刊。
@@ -108,17 +108,9 @@ bash Preview.command
 
 ## 回归检查
 
-```bash
-npm run reader:prepare
-npm run typecheck
-(cd server && npm run test:reader && node test-cache.mjs && node test-accounts.mjs)
-bash tests/oppo.sh
-npm run reader:test
-node tests/playback.cjs
-./node_modules/.bin/expo export --platform all --max-workers 2 --output-dir .expo/out
-```
+安装前后端开发依赖后，在 `xishuipang-flat` 运行 `bash scripts/check-reader.sh`。该脚本生成资源、检查类型、模拟服务端与 OPPO 连接、测试读者资料及音频、导出配音稿，再导出 iOS、Android、Web 到 `.expo/reader-export/`。需要 sqlite3。可用 `npm run reader:test` 单独复测读者功能。脚本不会安装应用、启动真实数据库或写入 R2。
 
-测试机需有 sqlite3 命令。服务端测试使用固定原稿和模拟缓存故障，播放器测试替换系统适配器，均不能代替真机或真实 Redis。全平台导出验证打包，原生编译结果另看 Xcode 与 Gradle 日志。
+服务端测试使用固定原稿和模拟缓存故障，播放器测试替换系统适配器，均不能代替真机或真实 Redis。全平台导出验证打包，原生编译结果另看 Xcode 与 Gradle 日志。
 
 同工演示时从第 86 期进入一篇文章，打开经文引用，点一节写两次感悟。在聆听页试两段录音，第一段调快后切到第二段，确认回到 1×。选一条主日信息和一章英文圣经下载，断网重启后播放，再测试锁屏暂停、继续和切歌。最后横竖屏切换，检查插图、文字、跟手翻页和地图。天气预览可直接选「雪」，不必授权定位。
 

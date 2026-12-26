@@ -62,6 +62,7 @@ async function run(){
   response='https://fakefhl.net/file.mp3';await assert.rejects(remote(tracks[2].id))
   response='/audio.mp3';assert.equal(await remote(tracks[2].id),'https://bible.fhl.net/audio.mp3')
   assert.equal(await remote('web-43-3'),'https://ebible.org/eng-web/audio/43_John/0999%20John-Chapter%20Three.mp3')
+  mocks['./offline']=load('scripture/offline')
   const storage=load('scripture/storage')
   await Promise.all(tracks.flatMap(t=>[storage.changeDownload(t.id),storage.changeDownload(t.id)]))
   assert.equal(downloads,4);assert.equal(storage.useDownloads.getState().ids.length,4)

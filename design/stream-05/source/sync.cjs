@@ -85,29 +85,20 @@ async function download(ep,baseDir=root,request=get){
   fs.renameSync(temp,dest);return '已下载'
  }finally{fs.rmSync(temp,{force:true})}
 }
-function applyCatalog(rows){
- const app=file('溪水旁-第五版.html'),doc=fs.readFileSync(app,'utf8')
- const token='id="payload">',a=doc.indexOf(token)+token.length,b=doc.indexOf('</script>',a)
- if(a<token.length||b<0)throw Error('请先构建第五版')
- const data=JSON.parse(doc.slice(a,b))
- if(!data.recordings)throw Error('预览版本不匹配')
- const live=fs.existsSync(file('catalog/live.json'))?JSON.parse(fs.readFileSync(file('catalog/live.json'),'utf8')):{}
- data.feed=sites.map(site=>({...site,href:base+site.id+'/',live:live[site.id]}))
- data.recordings=rows.map(e=>({...e,downloaded:playable(file(e.local))}))
- const html=doc.slice(0,a)+JSON.stringify(data).replaceAll('<','\\u003c')+doc.slice(b)
- fs.writeFileSync(app+'.tmp',html);fs.renameSync(app+'.tmp',app)
- console.log('已更新第五版目录与本地音频路径')
+function applyCatalog(){
+ const script=path.resolve(root,'../../xishuipang-flat/scripts/sync-audio.cjs')
+ require('node:child_process').execFileSync(process.execPath,[script],{stdio:'inherit'})
 }
 async function run(args){
  const list=(args.includes('--refresh')?await refresh():require('../catalog/recordings.json')).map(episode)
  const episodes=list.filter(e=>!args.includes('--sunday')||e.sunday)
  if(args.includes('--list'))for(const e of episodes)console.log(e.id,e.label)
  const pos=args.indexOf('--download')
- if(pos===-1){if(args.includes('--apply'))applyCatalog(list);return console.log('目录',episodes.length,'条。可用 --refresh，--list，--sunday，--download 3 / pod-编号 / all，--apply')}
+ if(pos===-1){if(args.includes('--apply'))applyCatalog();return console.log('目录',episodes.length,'条。可用 --refresh，--list，--sunday，--download 3 / pod-编号 / all，--apply')}
  const val=args[pos+1],items=val==='all'?episodes:/^[1-9]\d*$/.test(val)?episodes.slice(0,+val):episodes.filter(e=>e.id===val)
  if(!items.length)throw Error('指定数量、all 或 --list 中的录音编号')
  for(const e of items){try{console.log(await download(e),e.label)}catch(err){console.error(e.id,err.message);process.exitCode=1}}
- if(args.includes('--apply'))applyCatalog(list)
+ if(args.includes('--apply'))applyCatalog()
 }
 module.exports={parseTimes,parseIndex,episode,download,playable,sites,index,base}
 if(require.main===module)run(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1})
