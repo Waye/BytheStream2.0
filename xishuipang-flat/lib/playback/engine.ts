@@ -121,7 +121,7 @@ async function load(t:ContentItem) {
   token = Date.now() + '-' + seq
   loaded = ''
   unloadFallback()
-  reflect({audioPosition:0,audioDuration:0,audioLoading:true,audioError:null})
+  reflect({audioPosition:resume(t.id),audioDuration:0,audioLoading:true,audioError:null})
   try {
     if (native && previous) await native.send('pause','')
     if (seq!==generation) return

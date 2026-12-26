@@ -8,30 +8,41 @@ import { Effects } from './effects'
 type Kind = 'snow' | 'rain' | 'wind' | 'clear' | 'cloud'
 const names = { snow: '雪', rain: '雨', wind: '大风', clear: '晴', cloud: '多云' }
 type Forecast = { kind: Kind; temp: number; rise: number; set: number; offset: number }
-export function Weather() {
+// Cache weather only for the current session. Never keep the user's coordinates.
+const forecasts = new Map<string, { sky: Forecast; at: number }>()
+const lifetime = 30 * 60 * 1000
+export function Weather({ inView }: { inView: boolean }) {
   const focused = useIsFocused()
   const home = useSession((s) => s.tab === 0)
   const mode = usePrefs((s) => s.weatherSource),
     still = usePrefs((s) => s.prefersStill)
-  const [active, setActive] = useState(true),
+  const [active, setActive] = useState(AppState.currentState !== 'background'),
     [now, setNow] = useState(Date.now())
-  const [sky, set] = useState<Forecast>(),
+  const [forecast, set] = useState<{ mode: string; sky: Forecast }>(),
     [failed, fail] = useState(false)
   useEffect(() => {
     const handler = AppState.addEventListener('change', (s) => setActive(s === 'active'))
-    const t = setInterval(() => setNow(Date.now()), 60000)
-    return () => {
-      handler.remove()
-      clearInterval(t)
-    }
+    return () => handler.remove()
   }, [])
+  const visible = inView && active && focused && home
   useEffect(() => {
-    set(undefined)
+    if (!visible) return
+    setNow(Date.now())
+    const t = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(t)
+  }, [visible])
+  useEffect(() => {
     fail(false)
-    if (!active || !(mode === 'ip' || mode === 'local' || mode === 'toronto')) return
+    if (!visible || !(mode === 'ip' || mode === 'local' || mode === 'toronto')) return
     let ok = true
-    const ctrl = new AbortController()
+    const cached = forecasts.get(mode)
+    const expires = (cached?.at || 0) + lifetime
+    if (cached) set({ mode, sky: cached.sky })
+    let ctrl: AbortController
+    let timer: ReturnType<typeof setTimeout>
     async function update() {
+      ctrl = new AbortController()
+      const timeout = setTimeout(() => ctrl.abort(), 12000)
       try {
         let latitude = 43.78,
           longitude = -79.3
@@ -73,34 +84,44 @@ export function Weather() {
                   ? 'cloud'
                   : 'clear'
         if (ok) {
-          set({
+          const sky: Forecast = {
             kind,
             temp: Math.round(current.temperature_2m),
             rise: daily.sunrise[0],
             set: daily.sunset[0],
             offset: utc_offset_seconds,
-          })
+          }
+          if (![sky.temp, sky.rise, sky.set, sky.offset].every(Number.isFinite) || sky.set <= sky.rise)
+            throw Error()
+          forecasts.set(mode, { sky, at: Date.now() })
+          set({ mode, sky })
           fail(false)
         }
       } catch {
         if (ok) fail(true)
+      } finally {
+        clearTimeout(timeout)
+        if (ok) timer = setTimeout(update, lifetime)
       }
     }
-    void update()
-    const t = setInterval(update, 1800000)
+    timer = setTimeout(update, Math.max(0, expires - Date.now()))
     return () => {
       ok = false
-      ctrl.abort()
-      clearInterval(t)
+      ctrl?.abort()
+      clearTimeout(timer)
     }
-  }, [mode, active])
+  }, [mode, visible])
+  const sky = forecast?.mode === mode ? forecast.sky : undefined
   const date = new Date(now),
     hour = sky ? new Date(now + sky.offset * 1000).getUTCHours() : date.getHours()
   const p = sky ? (now / 1000 - sky.rise) / (sky.set - sky.rise) : (hour + date.getMinutes() / 60 - 6) / 12
   const preview = mode !== 'ip' && mode !== 'clock' && mode !== 'toronto' && mode !== 'local'
+  const sunlight = preview && mode === 'clear' ? 0.34 : p
   const kind = sky?.kind || (preview ? mode : 'clear')
   const label = failed
-    ? '天气暂不可用'
+    ? sky
+      ? names[sky.kind] + ' · 上次天气'
+      : '天气暂不可用'
     : sky
       ? (mode === 'toronto' ? '多伦多 ' : '附近 ') + names[kind] + ' ' + sky.temp + '°'
       : preview
@@ -110,8 +131,10 @@ export function Weather() {
           : '更新天气中'
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {(p < 0 || p > 1) && <View style={[StyleSheet.absoluteFill, { backgroundColor: '#001d3845' }]} />}
-      {active && focused && home && <Effects kind={kind} still={still} sun={p} />}
+      {(sunlight < 0 || sunlight > 1) && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#001d3845' }]} />
+      )}
+      {visible && <Effects kind={kind} still={still} sun={sunlight} />}
       <View
         style={[
           row,

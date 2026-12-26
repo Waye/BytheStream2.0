@@ -18,7 +18,14 @@ import { Image, ImageSource } from 'expo-image'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Haptics from 'expo-haptics'
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  withSequence,
+  cancelAnimation,
+} from 'react-native-reanimated'
 import { art } from './generated/art'
 import { prefs, usePrefs, useSession, session } from './personal/state'
 import { traditional } from './data'
@@ -110,6 +117,7 @@ export function Tap({
   label,
   style,
   level = 1,
+  motion = 'tap',
   disabled = false,
 }: {
   children: ReactNode
@@ -117,20 +125,41 @@ export function Tap({
   label?: string
   style?: StyleProp<ViewStyle>
   level?: number
+  motion?: 'tap' | 'play' | 'forward' | 'back' | 'speed'
   disabled?: boolean
 }) {
   const scale = useSharedValue(1)
-  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }))
+  const anim = useAnimatedStyle(() => {
+    const shift = motion === 'back' ? -1 : motion === 'forward' ? 1 : 0
+    return { transform: [{ translateX: shift * (1 - scale.value) * 32 }, { scale: scale.value }] }
+  })
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
       onPressIn={() => {
-        if (!prefs().prefersStill) scale.value = withSpring(0.96, { damping: 18, stiffness: 440 })
+        if (!prefs().prefersStill) scale.value = withTiming(motion === 'tap' ? 0.96 : 0.86, { duration: 85 })
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, { damping: 12, stiffness: 320 })
+        if (prefs().prefersStill) {
+          cancelAnimation(scale)
+          scale.value = 1
+          return
+        }
+        if (motion === 'tap') scale.value = withSpring(1, { damping: 16, stiffness: 320 })
+        else {
+          // Even an instantaneous tap gets a visible press/release envelope.
+          const ms = motion === 'speed' ? 95 - level * 20 : 65
+          scale.value = withSequence(
+            withTiming(0.86, { duration: ms }),
+            withSpring(1, {
+              damping: 12,
+              stiffness: motion === 'speed' ? 250 + level * 130 : 430,
+              mass: 0.65,
+            }),
+          )
+        }
       }}
       onPress={() => {
         if (Date.now() < blockedUntil) return
@@ -152,7 +181,9 @@ export function Btn({
   label,
   level,
   disabled,
+  speed,
 }: {
+  speed?: boolean
   icon?: Icon
   text?: string
   onPress: () => void
@@ -165,16 +196,32 @@ export function Btn({
   const c = color(),
     tint = solid ? navy : active ? c.accent : c.ink
   return (
-    <Tap level={level} disabled={disabled} onPress={onPress} label={label || text || icon}>
+    <Tap
+      level={level}
+      disabled={disabled}
+      onPress={onPress}
+      label={label || text || icon}
+      motion={
+        speed
+          ? 'speed'
+          : icon === 'play' || icon === 'pause'
+            ? 'play'
+            : icon === 'skip-forward'
+              ? 'forward'
+              : icon === 'skip-back'
+                ? 'back'
+                : 'tap'
+      }
+    >
       <View
         style={[
           row,
           {
-            minHeight: 44,
-            minWidth: 44,
+            minHeight: solid && !text && (icon === 'play' || icon === 'pause') ? 54 : 44,
+            minWidth: solid && !text && (icon === 'play' || icon === 'pause') ? 54 : 44,
             paddingHorizontal: solid && text ? 16 : 4,
             justifyContent: 'center',
-            borderRadius: solid ? 24 : 0,
+            borderRadius: solid ? 30 : 0,
             backgroundColor: solid ? orange : 'transparent',
           },
         ]}

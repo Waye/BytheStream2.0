@@ -7,7 +7,7 @@ import {
   GET_AUDIO_EPISODES,
   SEARCH_ARTICLES,
 } from '../lib/graphql'
-import { API_URL } from '../lib/graphql/client'
+import { API_URL, invalidateRecordings, recordingsFresh } from '../lib/graphql/client'
 import { ContentItem } from '../lib/store'
 import { itemFor } from '../lib/scripture/catalog'
 import { issues } from './generated/issues'
@@ -70,9 +70,11 @@ export function normalize(raw: Raw): Item {
   }
   return a
 }
+const empty: Item[] = []
 const localCache = new Map<number, Item[]>()
 function local(v: number) {
-  if (!localCache.has(v)) localCache.set(v, ((issues[v]?.() || []) as Raw[]).map(normalize))
+  if (!issues[v]) return empty
+  if (!localCache.has(v)) localCache.set(v, (issues[v]() as Raw[]).map(normalize))
   return localCache.get(v)!
 }
 export const welcome: Item = {
@@ -152,24 +154,33 @@ export function useCatalogSource() {
             .sort((a, b) => b.id - a.id) || [],
     [source, skip],
   )
-  return {
-    volumes: list.length ? list : bundled,
-    status: skip
-      ? '随包原刊'
-      : loading
-        ? '正在更新'
-        : error
-          ? list.length
-            ? '上次缓存'
-            : '网络不可用 · 随包原刊'
-          : list.length
-            ? 'GraphQL 已连接'
-            : '随包原刊',
-    reload: () => {
-      attempts.current = 0
-      if (!skip) void refetch().catch(() => {})
-    },
-  }
+  const [revision, update] = useState(0)
+  return useMemo(
+    () => ({
+      revision,
+      volumes: list.length ? list : bundled,
+      status: skip
+        ? '随包原刊'
+        : loading
+          ? '正在更新'
+          : error
+            ? list.length
+              ? '上次缓存'
+              : '网络不可用 · 随包原刊'
+            : list.length
+              ? 'GraphQL 已连接'
+              : '随包原刊',
+      reload: () => {
+        attempts.current = 0
+        if (!skip && !loading) {
+          invalidateRecordings()
+          update((n) => n + 1)
+          void refetch().catch(() => {})
+        }
+      },
+    }),
+    [revision, list, skip, loading, error, refetch],
+  )
 }
 export function useIssue(volume: number) {
   const skip = useOffline() || !volume,
@@ -203,11 +214,28 @@ export function useIssue(volume: number) {
 }
 export function useRecordings(volume: number) {
   const skip = useOffline() || !volume
-  const { data } = useQuery<{ audioEpisodes: (Item & { durationSeconds: number })[] }>(GET_AUDIO_EPISODES, {
-    variables: { volume },
-    skip,
-    fetchPolicy: 'cache-and-network',
-  })
+  const { revision } = useCatalog()
+  const policy = useMemo(
+    () => (recordingsFresh(volume) ? 'cache-first' : 'cache-and-network'),
+    [volume, skip],
+  )
+  const refreshed = useRef(revision)
+  const { data, refetch } = useQuery<{ audioEpisodes: (Item & { durationSeconds: number })[] }>(
+    GET_AUDIO_EPISODES,
+    {
+      variables: { volume },
+      skip,
+      fetchPolicy: policy,
+      nextFetchPolicy: 'cache-first',
+    },
+  )
+  useEffect(() => {
+    // Pull-to-refresh overrides the freshness window even if Apollo has already
+    // demoted the initial cache-and-network policy to cache-first.
+    if (refreshed.current === revision) return
+    refreshed.current = revision
+    if (!skip) void refetch().catch(() => {})
+  }, [revision, skip, refetch])
   return useMemo(() => {
     const list = recordings.filter((t) => t.volume === volume)
     for (const a of skip ? [] : data?.audioEpisodes || []) {
@@ -246,6 +274,16 @@ export function useArticle(id: string) {
     loading: q.loading || fallback.loading,
   }
 }
+const offlineText = new WeakMap<Item, string>()
+function matches(t: Item, query: string) {
+  let text = offlineText.get(t)
+  if (text === undefined) {
+    const raw = [t.title, t.author, ...(t.content || [])].join(' ')
+    text = raw + '\n' + traditional(raw)
+    offlineText.set(t, text)
+  }
+  return text.includes(query)
+}
 const pageSize = 20
 type SearchPage = { search: { articles: Raw[]; total: number } }
 export function useSearch(input: string) {
@@ -272,12 +310,7 @@ export function useSearch(input: string) {
   const rows = useMemo(() => {
     if (!query) return []
     if (!offline) return remember((data?.search.articles || []).map(normalize))
-    return bundled
-      .flatMap((i) => local(i.id))
-      .filter((t) => {
-        const text = [t.title, t.author, ...(t.content || [])].join(' ')
-        return text.includes(query) || traditional(text).includes(query)
-      })
+    return bundled.flatMap((i) => local(i.id)).filter((t) => matches(t, query))
   }, [query, offline, data])
   const more = () => {
     if (offline) return setLimit((n) => n + pageSize)

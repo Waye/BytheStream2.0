@@ -3,6 +3,7 @@ import { View } from 'react-native'
 import * as Location from 'expo-location'
 import { Frame, Heading, Field, T, Btn, themes, wrap, go } from '../ui'
 import { change, usePrefs } from '../personal/state'
+import { useShallow } from 'zustand/react/shallow'
 import { Weather } from '../personal/model'
 import { useCatalog } from '../data'
 import { useAccount } from '../account'
@@ -17,7 +18,31 @@ const conditions: [Weather, string][] = [
   ['wind', '风'],
 ]
 export default function Settings() {
-  const s = usePrefs(),
+  const s = usePrefs(
+      useShallow(
+        ({
+          deviceLabel,
+          theme,
+          size,
+          trad,
+          weatherSource,
+          haptics,
+          lightTouch,
+          prefersStill,
+          preferOffline,
+        }) => ({
+          deviceLabel,
+          theme,
+          size,
+          trad,
+          weatherSource,
+          haptics,
+          lightTouch,
+          prefersStill,
+          preferOffline,
+        }),
+      ),
+    ),
     [name, set] = useState(s.deviceLabel),
     [message, msg] = useState('')
   const { status, volumes } = useCatalog()

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, ScrollView, FlatList, useWindowDimensions, RefreshControl } from 'react-native'
+import { AppState, View, ScrollView, FlatList, useWindowDimensions, RefreshControl } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { useIsFocused } from '@react-navigation/native'
 import { services, memories } from './generated/edition.json'
@@ -39,7 +39,7 @@ export const news = [
     id: 'memory' + i,
   })),
 ]
-function Banner() {
+function Banner({ inView }: { inView: boolean }) {
   const [index, setIndex] = useState(0),
     [width, size] = useState(0)
   const scroller = useRef<ScrollView>(null)
@@ -47,19 +47,24 @@ function Banner() {
     home = useSession((s) => s.tab === 0),
     still = usePrefs((s) => s.prefersStill)
   const [touch, setTouch] = useState(false)
+  const [foreground, setForeground] = useState(AppState.currentState !== 'background')
+  useEffect(() => {
+    const handler = AppState.addEventListener('change', (s) => setForeground(s === 'active'))
+    return () => handler.remove()
+  }, [])
   const move = (i: number, animate = true) => {
     setIndex(i)
-    scroller.current?.scrollTo({ x: width * i, animated: animate && !still })
+    scroller.current?.scrollTo({ x: width * i, animated: animate && !still && Math.abs(index - i) === 1 })
   }
   useEffect(() => {
     if (width) move(index, false)
   }, [width])
   useEffect(() => {
-    if (!home || !visible || still || touch || !width) return
+    if (!home || !inView || !visible || !foreground || still || touch || !width) return
     const timer = setTimeout(() => move((index + 1) % news.length), 7500)
     return () => clearTimeout(timer)
-  }, [home, visible, still, touch, width, index])
-  const native = Gesture.Native().disallowInterruption(true)
+  }, [home, inView, visible, foreground, still, touch, width, index])
+  const native = React.useMemo(() => Gesture.Native().disallowInterruption(true), [])
   return (
     <View
       style={{ backgroundColor: navy, borderBottomLeftRadius: 30, overflow: 'hidden' }}
@@ -76,20 +81,32 @@ function Banner() {
               onTouchStart={() => setTouch(true)}
               onTouchEnd={() => setTouch(false)}
               onTouchCancel={() => setTouch(false)}
+              onScroll={(e) => {
+                const i = Math.max(
+                  0,
+                  Math.min(news.length - 1, Math.round(e.nativeEvent.contentOffset.x / width)),
+                )
+                if (i !== index) setIndex(i)
+              }}
+              scrollEventThrottle={64}
               onMomentumScrollEnd={(e) =>
                 setIndex(
                   Math.min(news.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))),
                 )
               }
             >
-              {news.map((s) => (
+              {news.map((s, i) => (
                 <Tap key={s.id} style={{ width }} onPress={() => go('service', { id: s.id })}>
-                  <Pic name={s.art} fit="contain" ratio={2} alt={s.title} />
+                  {Math.abs(i - index) <= 1 || Math.abs(i - index) === news.length - 1 ? (
+                    <Pic name={s.art} fit="contain" ratio={2} alt={s.title} />
+                  ) : (
+                    <View style={{ width, aspectRatio: 2 }} />
+                  )}
                 </Tap>
               ))}
             </ScrollView>
           </GestureDetector>
-          <Weather />
+          <Weather inView={inView} />
         </View>
       )}
       <Tap
@@ -158,7 +175,7 @@ export function Bookmark({ id }: { id: string }) {
     />
   )
 }
-export function ArticleRow({ item, index }: { item: Item; index?: number }) {
+export const ArticleRow = React.memo(function ArticleRow({ item, index }: { item: Item; index?: number }) {
   return (
     <View style={{ gap: 12 }}>
       <Rule />
@@ -190,7 +207,7 @@ export function ArticleRow({ item, index }: { item: Item; index?: number }) {
       </View>
     </View>
   )
-}
+})
 export function issueLink(i: Issue) {
   go('issue', { id: String(i.id) })
 }
@@ -241,12 +258,38 @@ export function Home() {
   const wide = useWindowDimensions().width >= 830,
     c = color()
   const gap = { gap: 15, flex: wide ? 1 : undefined }
+  // The banner is the first item inside the panel. Only notify React when
+  // scrolling crosses its lower edge, not on every scroll frame.
+  const viewport = useRef({ bottom: Infinity, y: 0, visible: true })
+  const [inView, setInView] = useState(true)
+  function checkVisibility() {
+    const v = viewport.current
+    const visible = v.y < v.bottom
+    if (visible !== v.visible) {
+      v.visible = visible
+      setInView(visible)
+    }
+  }
   return (
-    <ScrollView refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}>
+    <ScrollView
+      refreshControl={<RefreshControl refreshing={false} onRefresh={reload} />}
+      scrollEventThrottle={120}
+      onScroll={(e) => {
+        viewport.current.y = e.nativeEvent.contentOffset.y
+        checkVisibility()
+      }}
+    >
       <Panel wide>
         <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? 44 : 12 }}>
           <View style={gap}>
-            <Banner />
+            <View
+              onLayout={(e) => {
+                viewport.current.bottom = e.nativeEvent.layout.height + 20
+                checkVisibility()
+              }}
+            >
+              <Banner inView={inView} />
+            </View>
             <Heading
               title="本期阅读"
               action={'第 ' + current.id + ' 期'}
@@ -321,14 +364,19 @@ export function Archive() {
     [asc, sort] = useState(false)
   const { width } = useWindowDimensions(),
     n = width >= 1000 ? 4 : width >= 620 ? 3 : 2
-  const data = volumes.filter((i) => !coverOnly || i.coverImage)
+  const data = React.useMemo(() => {
+    const list = volumes.filter((i) => !coverOnly || i.coverImage)
+    return asc ? list.reverse() : list
+  }, [volumes, coverOnly, asc])
   return (
     <FlatList
       key={n}
-      data={asc ? data.reverse() : data}
+      data={data}
       numColumns={n}
       keyExtractor={(i) => String(i.id)}
-      initialNumToRender={4}
+      initialNumToRender={3}
+      maxToRenderPerBatch={3}
+      updateCellsBatchingPeriod={45}
       windowSize={5}
       removeClippedSubviews={false}
       contentContainerStyle={{ width: '100%', maxWidth: 1140, alignSelf: 'center', padding: 14 }}

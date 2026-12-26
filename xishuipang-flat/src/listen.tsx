@@ -1,9 +1,11 @@
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated'
 import { View, ScrollView, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useAppStore as player } from '../lib/store'
 import { parseChapter, sermons, itemFor } from '../lib/scripture/catalog'
 import { changeDownload, useDownloads } from '../lib/scripture/storage'
+import { useDuration } from './playback'
 import { playList } from '../lib/playback/lists'
 import { Item, photo, resolve, recordings, mediaLength, useCatalog, useRecordings } from './data'
 import { change, usePrefs, prefs, toggle, uid, session } from './personal/state'
@@ -64,7 +66,7 @@ export function Download({ id }: { id: string }) {
     />
   )
 }
-export function Track({
+export const Track = React.memo(function Track({
   track,
   download = false,
   remove,
@@ -113,18 +115,25 @@ export function Track({
       </View>
     </View>
   )
-}
+})
 export function Mini({ bottom = false }: { bottom?: boolean }) {
   const track = player((s) => s.queue[s.currentIdx])
   const error = player((s) => s.audioError),
     loading = player((s) => s.audioLoading)
   const folded = usePrefs((s) => s.miniFolded),
     safe = useSafeAreaInsets()
+  const still = usePrefs((s) => s.prefersStill)
+  const padding = useSharedValue(folded ? 0 : 7)
+  useEffect(() => {
+    const next = folded ? 0 : 7
+    padding.value = still ? next : withTiming(next, { duration: 180, easing: Easing.out(Easing.cubic) })
+  }, [folded, still])
+  const foldStyle = useAnimatedStyle(() => ({ paddingVertical: padding.value }))
   if (!track) return null
   return (
     <View style={{ backgroundColor: '#082638', paddingBottom: bottom ? safe.bottom : 0 }}>
-      <Progress />
-      <View
+      <Progress key={track.id} track={track} />
+      <Animated.View
         style={[
           row,
           {
@@ -133,8 +142,8 @@ export function Mini({ bottom = false }: { bottom?: boolean }) {
             maxWidth: 1100,
             width: '100%',
             gap: 3,
-            paddingVertical: folded ? 0 : 7,
           },
+          foldStyle,
         ]}
       >
         <Tap style={flex} onPress={() => go('player')}>
@@ -163,34 +172,52 @@ export function Mini({ bottom = false }: { bottom?: boolean }) {
           label={folded ? '展开播放器' : '收起播放器'}
           onPress={() => change({ miniFolded: !folded })}
         />
-      </View>
+      </Animated.View>
     </View>
   )
 }
-function Progress() {
-  const pct = player((s) =>
-    s.audioDuration > 0 ? Math.min(100, (100 * s.audioPosition) / s.audioDuration) : 0,
-  )
+function Progress({ track }: { track: Item }) {
+  const total = useDuration(track)
+  const still = usePrefs((s) => s.prefersStill)
+  const pct = player((s) => (total > 0 ? Math.min(100, (100 * s.audioPosition) / total) : 0))
+  const fill = useSharedValue(pct)
+  const previous = React.useRef(pct)
+  useEffect(() => {
+    fill.value =
+      still || pct < previous.current || pct - previous.current > 3
+        ? pct
+        : withTiming(pct, { duration: 280, easing: Easing.linear })
+    previous.current = pct
+  }, [pct, still])
+  const style = useAnimatedStyle(() => ({ width: (fill.value + '%') as '0%' }))
   return (
     <View style={{ height: 3, backgroundColor: '#456374' }}>
-      <View style={{ height: 3, width: (pct + '%') as '0%', backgroundColor: orange }} />
+      <Animated.View style={[{ height: 3, backgroundColor: orange }, style]} />
     </View>
   )
 }
+const searchText = sermons.map((t) => [t.title, t.author, t.ref, t.date].join(' '))
 export function Listen() {
   const [tab, setTab] = useState(0),
     [filter, setFilter] = useState(''),
     [limit, setLimit] = useState(16)
   const { volumes } = useCatalog(),
     latest = useRecordings(volumes[0].id)
-  const list = Array.from(new Map([...latest, ...recordings].map((t) => [t.id, t])).values())
+  const list = useMemo(
+    () => Array.from(new Map([...latest, ...recordings].map((t) => [t.id, t])).values()),
+    [latest],
+  )
   const recent = usePrefs((s) => s.recent),
     downloads = useDownloads((s) => s.ids),
     message = useDownloads((s) => s.message)
   const playing = player((s) => s.queue[s.currentIdx]),
     wide = useWindowDimensions().width > 870
   const primary: Item = playing || sermons[0]
-  const matches = sermons.filter((t) => [t.title, t.author, t.ref, t.date].join(' ').includes(filter.trim()))
+  const query = React.useDeferredValue(filter.trim())
+  const matches = useMemo(
+    () => (query ? sermons.filter((_, i) => searchText[i].includes(query)) : sermons),
+    [query],
+  )
   return (
     <ScrollView keyboardShouldPersistTaps="handled">
       <Panel wide>

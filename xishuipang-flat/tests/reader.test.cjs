@@ -170,3 +170,292 @@ test('all Expo read operations match Fastify guest schema', async () => {
     await app.close()
   }
 })
+
+test('map frames all 38 events, preserves point under a pinch and one remaining finger', () => {
+  const { fit, drag, focal, midpoint, rad, interpolate, planet } = load('scripts/globe-camera.ts')
+  const { atlasEvents, atlasPlaces } = require('../src/generated/atlas.json')
+  for (const size of [
+    { w: 320, h: 235 },
+    { w: 640, h: 402 },
+    { w: 375, h: 678 },
+    { w: 950, h: 526 },
+    { w: 1220, h: 410 },
+  ]) {
+    const { w, h } = size
+    const project = ([lon, lat], view) => {
+      const a = lon * rad - view.lon,
+        b = lat * rad
+      const x = Math.cos(b) * Math.sin(a),
+        front = Math.cos(b) * Math.cos(a)
+      const y = Math.sin(b) * Math.cos(view.lat) - front * Math.sin(view.lat)
+      const z = Math.sin(b) * Math.sin(view.lat) + front * Math.cos(view.lat)
+      assert.ok((1 + view.distance) * z > 1)
+      const s = focal(size) / (1 + view.distance - z)
+      return { x: w / 2 + s * x, y: h / 2 - s * y }
+    }
+    for (const story of atlasEvents) {
+      const path = story.route.map((n) => atlasPlaces[n])
+      const view = fit(path, size)
+      for (const p of path) {
+        const { x, y } = project(p, view)
+        assert.ok(x >= 35 && x <= w - 35 && y >= 35 && y <= h - 35, story.title)
+      }
+    }
+    const target = atlasPlaces['耶路撒冷']
+    const start = fit([target], size, true)
+    const fingers = new Map([
+      [1, { x: w / 2 - 27, y: h / 2 }],
+      [2, { x: w / 2 + 27, y: h / 2 }],
+    ])
+    const a = midpoint(fingers)
+    fingers.set(1, { x: w / 2 - 21, y: h / 2 + 13 })
+    fingers.set(2, { x: w / 2 + 63, y: h / 2 + 13 })
+    const b = midpoint(fingers)
+    const moved = drag(start, size, a, b, a.span / b.span)
+    const marker = project(target, moved)
+    assert.ok(Math.hypot(marker.x - b.x, marker.y - b.y) < 1e-6)
+    fingers.delete(1)
+    const remaining = midpoint(fingers)
+    assert.equal(remaining.span, 0)
+    const next = drag(moved, size, remaining, remaining)
+    assert.ok(Math.abs(next.lon - moved.lon) < 1e-8 && Math.abs(next.lat - moved.lat) < 1e-8)
+    assert.equal(next.distance, moved.distance)
+    assert.equal(drag(start, size, a, b, 10000).distance, planet(size))
+    assert.ok(drag(start, size, a, b, 0.0001).distance >= 0.035)
+    const mid = interpolate({ ...start, lon: 179 * rad }, { ...start, lon: -179 * rad }, 0.5)
+    assert.ok(Math.abs(Math.abs(mid.lon) - Math.PI) < 1e-6)
+  }
+})
+test('swipe thresholds, correct release direction, damping and scrub haptics', () => {
+  const { settlePage, elasticOffset, scrubLevel } = load('src/motion.ts')
+  for (const w of [320, 375, 640, 1000]) {
+    assert.equal(settlePage(2, w, -0.41 * w, 100, 4), 2)
+    assert.equal(settlePage(2, w, -0.55 * w, -300, 4), 3)
+    assert.equal(settlePage(2, w, 54, 1200, 4), 1)
+    assert.equal(settlePage(2, w, 54, -1200, 4), 2)
+    assert.equal(settlePage(0, w, 90, 850, 4), 0)
+    assert.equal(settlePage(4, w, -90, -850, 4), 4)
+    assert.equal(elasticOffset(-w / 2, w, 4), -w / 2)
+    assert.ok(elasticOffset(200, w, 4) > 0 && elasticOffset(200, w, 4) < 50)
+  }
+  assert.deepEqual(
+    [20, 43, 100, 250].map((t) => scrubLevel(10, 16, 100, t)),
+    [-1, 2, 1, 0],
+  )
+})
+test('book reads share pending promises, evict cold entries and recover after a failed read', async () => {
+  const { cacheBooks } = load('lib/scripture/bookCache.ts')
+  const calls = []
+  const get = cacheBooks(async (id) => {
+    calls.push(id)
+    if (id === 4 && calls.filter((n) => n === 4).length === 1) throw Error('retry')
+    return id
+  }, 2)
+  await Promise.all(Array.from({ length: 100 }, () => get(1)))
+  await get(2)
+  await get(1)
+  await get(3)
+  await get(2)
+  await assert.rejects(get(4))
+  assert.equal(await get(4), 4)
+  assert.deepEqual(calls, [1, 2, 3, 2, 4, 4])
+})
+test('progress-only updates preserve 1,000 notes, backup, storage conflicts and quota failure', async () => {
+  const { combine, changedFields, progress } = load('src/personal/checkpoint.ts')
+  const base = {
+    ...fresh('test'),
+    notes: Array.from({ length: 1000 }, (_, i) => ({
+      ...note,
+      key: '19.23.1',
+      id: String(i),
+      version: 'ASV',
+      body: '感悟'.repeat(55),
+    })),
+  }
+  const full = backup(base)
+  const updated = {
+    ...base,
+    current: 'b-19-23',
+    duration: 54,
+    queue: ['b-19-23'],
+    positions: { 'b-19-23': 30 },
+    rate: 1.5,
+    verse: 3,
+  }
+  const raw = progress(updated)
+  const fullBytes = Buffer.byteLength(full),
+    tickBytes = Buffer.byteLength(raw)
+  console.log('Synthetic profile bytes:', fullBytes, 'progress bytes:', tickBytes)
+  assert.ok(tickBytes * 100 < fullBytes)
+  assert.equal(changedFields(base, updated), 'progress')
+  assert.equal(changedFields(base, { ...base }), 'none')
+  assert.equal(changedFields(base, { ...updated, notes: [] }), 'profile')
+  assert.equal(combine(full, '{'), full)
+  assert.equal(combine(full, JSON.stringify({ notes: [] })), full)
+  const store = new Map()
+  let fail = false
+  global.localStorage = {
+    getItem: (key) => store.get(key) ?? null,
+    removeItem: (key) => store.delete(key),
+    setItem: (k, v) => {
+      if (fail && k === 'stream.reader.v1') throw Error('quota')
+      store.set(k, v)
+    },
+  }
+  try {
+    const db = load('src/personal/db.ts')
+    await db.read()
+    await db.write(full)
+    await db.saveProgress(raw)
+    const second = load('src/personal/db.ts')
+    const resumed = decode(await second.read(), 'test')
+    assert.equal(resumed.rate, 1.5)
+    assert.equal(resumed.duration, 54)
+    assert.equal(resumed.verse, 3)
+    assert.equal(resumed.notes.length, 1000)
+    assert.equal(resumed.positions['b-19-23'], 30)
+    assert.equal(store.get('stream.reader.v1'), full)
+    fail = true
+    await assert.rejects(db.write(backup(fresh('other'))))
+    fail = false
+    assert.equal(store.get('stream.reader.v1.progress'), raw)
+    await db.write(backup(fresh('other')), true)
+    assert.equal(decode(await db.previous(), 'test').notes.length, 1000)
+    assert.equal(decode(await db.previous(), 'test').rate, 1.5)
+    assert.equal(decode(await db.read(), 'other').notes.length, 0)
+    await assert.rejects(second.saveProgress(raw))
+  } finally {
+    delete global.localStorage
+  }
+})
+test('SQLite progress advances revision without updating the journal row', () => {
+  const src = fs.readFileSync('src/personal/db.native.ts', 'utf8')
+  const sql = [...src.matchAll(/(?:execAsync|runAsync)\(\s*(['"])(.*?)\1/g)].map((m) => m[2])
+  const put = (value, rev) => sql[2].replace('?', "'" + value + "'").replace('?', String(rev)) + ';'
+  const partial = sql.find((x) => x.includes("VALUES ('progress',?,?)"))
+  const rows = execFileSync('sqlite3', [':memory:'], {
+    encoding: 'utf8',
+    input:
+      sql[0] +
+      put('one', 0) +
+      Array.from(
+        { length: 100 },
+        (_, i) => partial.replace('?', "'tick'").replace('?', String(i + 2)) + ';',
+      ).join('') +
+      put('stale', 1) +
+      'SELECT slot,body,revision FROM profile ORDER BY slot;' +
+      'BEGIN;' +
+      put('two', 101) +
+      sql[3] +
+      ';COMMIT;SELECT slot,body,revision FROM profile ORDER BY slot;',
+  })
+  assert.match(rows, /active\|one\|1\nprogress\|tick\|101\nactive\|two\|102/)
+})
+test('Apollo disk cache round-trips public GraphQL data without signed URLs, accounts or searches', () => {
+  const { publicSnapshot } = load('lib/graphql/snapshot.ts')
+  const { InMemoryCache } = require('@apollo/client')
+  const { GET_VOLUMES, GET_ARTICLE, GET_AUDIO_EPISODES } = load('lib/graphql/queries.ts')
+  const cache = new InMemoryCache()
+  const volumes = { query: GET_VOLUMES, variables: { offset: 0, limit: 200 } }
+  const audio = { query: GET_AUDIO_EPISODES, variables: { volume: 86 } }
+  const article = { query: GET_ARTICLE, variables: { volume: 86, slug: 'one_s' } }
+  const issue = {
+    id: 86,
+    __typename: 'Volume',
+    subtitle: '示例',
+    coverSlug: null,
+    count: 1,
+    coverImage: null,
+  }
+  const track = {
+    id: '86:one_s',
+    __typename: 'AudioEpisode',
+    title: '示例',
+    author: '编者',
+    durationSeconds: 120,
+    volume: 86,
+    coverImage: null,
+  }
+  const text = {
+    id: '86:one_s',
+    __typename: 'Article',
+    title: '示例',
+    author: '编者',
+    volume: 86,
+    mins: 1,
+    category: '祷告',
+    slug: 'one_s',
+    firstImage: null,
+    content: ['一段文字'],
+  }
+  cache.writeQuery({ ...volumes, data: { volumes: [issue] } })
+  cache.writeQuery({ ...audio, data: { audioEpisodes: [track] } })
+  cache.writeQuery({ ...article, data: { article: text } })
+  const source = JSON.parse(JSON.stringify(cache.extract()))
+  source.ROOT_QUERY.me = { __ref: 'User:1' }
+  source.ROOT_QUERY['search({"query":"secret"})'] = { articles: [{ __ref: 'Article:86:one_s' }] }
+  source['User:1'] = { email: 'secret' }
+  source['AudioEpisode:86:one_s'].streamUrl = 'secret'
+  const raw = JSON.stringify(publicSnapshot(source))
+  assert.ok(!raw.includes('secret'))
+  const restored = new InMemoryCache().restore(JSON.parse(raw))
+  assert.deepEqual(restored.readQuery(volumes).volumes, [issue])
+  assert.deepEqual(restored.readQuery(audio).audioEpisodes, [track])
+  assert.deepEqual(restored.readQuery(article).article, text)
+  source['Article:86:one_s'].content = ['x'.repeat(1200000)]
+  const small = JSON.stringify(publicSnapshot(source))
+  assert.ok(small.length < 440000)
+  assert.deepEqual(restored.restore(JSON.parse(small)).readQuery(volumes).volumes, [issue])
+})
+test('public catalog writes coalesce, ignore private data, skip identical snapshots and respect clearing', async () => {
+  const { catalogDisk } = load('lib/graphql/snapshot.ts')
+  let extracts = 0,
+    writes = 0,
+    saved = null
+  const v = { id: 86, __typename: 'Volume', count: 10 }
+  const output = {
+    ROOT_QUERY: { volumes: [{ __ref: 'Volume:86' }] },
+    'Volume:86': v,
+    'User:1': {
+      toJSON() {
+        throw Error('Private records must never be serialized')
+      },
+    },
+  }
+  const storage = {
+    async getItem() {
+      return saved
+    },
+    async setItem(key, raw) {
+      writes++
+      saved = raw
+    },
+    async removeItem() {
+      saved = null
+    },
+  }
+  const disk = catalogDisk(
+    'test',
+    storage,
+    () => {
+      extracts++
+      return output
+    },
+    0,
+  )
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
+  for (let i = 0; i < 100; i++) disk.schedule()
+  await tick()
+  assert.equal(extracts, 1)
+  assert.equal(writes, 1)
+  assert.equal((await disk.restore())['Volume:86'].count, 10)
+  disk.schedule()
+  await tick()
+  assert.equal(writes, 1)
+  v.count++
+  disk.schedule()
+  await disk.clear()
+  await tick()
+  assert.equal(writes, 1)
+  assert.equal(saved, null)
+})

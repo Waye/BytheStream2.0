@@ -4,13 +4,14 @@ import { Asset } from 'expo-asset'
 import * as FS from 'expo-file-system'
 import { useAppStore as player } from '../lib/store'
 import { books, chapters, chapter, parseChapter } from '../lib/scripture/catalog'
+import { cacheBooks } from '../lib/scripture/bookCache'
 import { loadBook } from '../lib/scripture/text'
 import { at, pair, cues, Pair } from '../lib/scripture/sync'
 import { useDownloads } from '../lib/scripture/storage'
 import { seek } from '../lib/playback/engine'
 import { traditional } from './generated/traditional'
 import { change, usePrefs, useSession, session, uid, prefs } from './personal/state'
-import { Note } from './personal/model'
+import { Mark, Note } from './personal/model'
 import { T, Btn, Heading, Rule, Panel, Field, Tap, row, flex, wrap, color, orange, go, jump } from './ui'
 import { ListenButton, Download, collect } from './listen'
 
@@ -20,7 +21,8 @@ export function share(text: string) {
   if (Platform.OS === 'web' && !navigator.share) void navigator.clipboard?.writeText(text).catch(() => {})
   else void Share.share({ message: text }).catch(() => {})
 }
-async function traditionalText(b: number) {
+const traditionalText = cacheBooks(readTraditional, 2)
+async function readTraditional(b: number) {
   const asset = Asset.fromModule(traditional[b - 1])
   if (Platform.OS === 'web') {
     const r = await fetch(asset.uri)
@@ -66,9 +68,11 @@ function useRows(b: number, c: number, version: number, parallel: boolean, trad:
       }
       if (ok) set(lines)
     }
-    read().catch(() => {
-      if (ok) fail('书卷加载失败，请重新选择章节。')
-    })
+    read()
+      .finally(() => clearTimeout(timeout))
+      .catch(() => {
+        if (ok) fail('书卷加载失败，请重新选择章节。')
+      })
     return () => {
       ok = false
       clearTimeout(timeout)
@@ -190,6 +194,87 @@ function Annotate({
     </View>
   )
 }
+const Verse = React.memo(function Verse({
+  number,
+  zh,
+  en,
+  size,
+  m,
+  selected,
+  reading,
+  parallel,
+  hasNote,
+  measure,
+  onSelect,
+  children,
+}: {
+  number: number
+  zh: string
+  en: string
+  size: number
+  m?: Mark
+  selected: boolean
+  reading: boolean
+  parallel: boolean
+  hasNote: boolean
+  measure: (v: number, y: number) => void
+  onSelect: (v: number) => void
+  children?: React.ReactNode
+}) {
+  const palette = color()
+  const style = {
+    textDecorationLine: m?.line ? ('underline' as const) : ('none' as const),
+    lineHeight: Math.round(size * 1.8),
+  }
+  return (
+    <View
+      onLayout={(e) => {
+        measure(number, e.nativeEvent.layout.y)
+      }}
+      style={{ paddingVertical: 10 }}
+    >
+      <Tap
+        onPress={() => {
+          onSelect(number)
+        }}
+      >
+        <View
+          style={[
+            row,
+            {
+              alignItems: 'flex-start',
+              paddingVertical: 9,
+              paddingHorizontal: 5,
+              backgroundColor: m?.highlight ? '#e8aa414a' : reading ? '#f5613826' : 'transparent',
+              borderLeftWidth: 3,
+              borderColor: selected || reading ? orange : 'transparent',
+            },
+          ]}
+        >
+          <T size={13} tint={palette.accent} style={{ width: 30 }}>
+            {number}
+            {hasNote ? ' •' : ''}
+          </T>
+          <View style={[flex, { gap: 5 }]}>
+            {!!zh && (
+              <T plain size={size} bold={reading} style={style}>
+                {zh}
+              </T>
+            )}
+            {!!en && (
+              <T plain muted={parallel && !reading} size={size - 1} style={style}>
+                {en}
+              </T>
+            )}
+          </View>
+        </View>
+      </Tap>
+
+      {children}
+    </View>
+  )
+})
+
 export function Bible() {
   const b = usePrefs((s) => s.book),
     c = usePrefs((s) => s.chapter),
@@ -208,12 +293,12 @@ export function Bible() {
     [manual, pause] = useState(false),
     [picker, pick] = useState(0)
   const { rows, error } = useRows(b, c, version, parallel, trad)
-  const track = chapter(b, c, voice),
+  const track = useMemo(() => chapter(b, c, voice), [b, c, voice]),
     trackId = player((s) => s.queue[s.currentIdx]?.id || '')
   const playing = parseChapter(trackId),
     matching = playing?.b === b && playing?.c === c
   const times = useMemo(() => cues(rows, playing?.voice || voice), [rows, voice, playing?.voice])
-  const spoken = player((s) => (matching ? at(times, s.audioPosition, s.audioDuration) : 0))
+  const spoken = player((s) => (active && matching ? at(times, s.audioPosition, s.audioDuration) : 0))
   const scroller = useRef<ScrollView>(null),
     offsets = useRef<Record<number, number>>({}),
     panel = useRef(0)
@@ -222,6 +307,22 @@ export function Bible() {
   const [anchor, anchorAt] = useState(0)
   const auto = spoken && follow && !manual && !anchor
   const target = anchor || (auto ? spoken : v)
+  const noteKeys = useMemo(() => new Set(notes.map((n) => n.key)), [notes])
+  const onSelect = React.useCallback((n: number) => {
+    anchorAt(0)
+    pause(true)
+    open((old) => (old === n ? 0 : n))
+    change({ verse: n })
+  }, [])
+  const layout = useRef({ target, manual, scroll })
+  React.useLayoutEffect(() => {
+    layout.current = { target, manual, scroll }
+  })
+  const measure = React.useCallback((n: number, y: number) => {
+    offsets.current[n] = y
+    const { target, manual, scroll } = layout.current
+    if (!manual && n === target && n > 1) scroll(n)
+  }, [])
   function scroll(n: number) {
     if (active && offsets.current[n] !== undefined)
       scroller.current?.scrollTo({
@@ -355,64 +456,24 @@ export function Bible() {
             }}
           >
             {rows.map((r) => {
-              const key = [b, c, r.v].join('.'),
-                m = marks[key],
-                selected = r.v === v,
-                reading = spoken === r.v
-              const zh = parallel || !showEnglish ? r.zh : '',
-                en = parallel || showEnglish ? r.en : ''
-              const style = {
-                textDecorationLine: m?.line ? ('underline' as const) : ('none' as const),
-                lineHeight: Math.round(size * 1.8),
-              }
+              const key = [b, c, r.v].join('.')
+              const zh = parallel || !showEnglish ? r.zh : ''
+              const en = parallel || showEnglish ? r.en : ''
               return (
-                <View
+                <Verse
                   key={key}
-                  onLayout={(e) => {
-                    offsets.current[r.v] = e.nativeEvent.layout.y
-                    if (!manual && r.v === target && target > 1) scroll(target)
-                  }}
-                  style={{ paddingVertical: 10 }}
+                  number={r.v}
+                  zh={zh}
+                  en={en}
+                  m={marks[key]}
+                  selected={r.v === v}
+                  reading={spoken === r.v}
+                  size={size}
+                  parallel={parallel}
+                  hasNote={noteKeys.has(key)}
+                  measure={measure}
+                  onSelect={onSelect}
                 >
-                  <Tap
-                    onPress={() => {
-                      anchorAt(0)
-                      pause(true)
-                      open(annotate === r.v ? 0 : r.v)
-                      change({ verse: r.v })
-                    }}
-                  >
-                    <View
-                      style={[
-                        row,
-                        {
-                          alignItems: 'flex-start',
-                          paddingVertical: 9,
-                          paddingHorizontal: 5,
-                          backgroundColor: m?.highlight ? '#e8aa414a' : reading ? '#f5613826' : 'transparent',
-                          borderLeftWidth: 3,
-                          borderColor: selected || reading ? orange : 'transparent',
-                        },
-                      ]}
-                    >
-                      <T size={13} tint={palette.accent} style={{ width: 30 }}>
-                        {r.v}
-                        {notes.some((n) => n.key === key) ? ' •' : ''}
-                      </T>
-                      <View style={[flex, { gap: 5 }]}>
-                        {!!zh && (
-                          <T plain size={size} bold={reading} style={style}>
-                            {zh}
-                          </T>
-                        )}
-                        {!!en && (
-                          <T plain muted={parallel && !reading} size={size - 1} style={style}>
-                            {en}
-                          </T>
-                        )}
-                      </View>
-                    </View>
-                  </Tap>
                   {annotate === r.v && (
                     <>
                       {matching && (
@@ -440,7 +501,7 @@ export function Bible() {
                       />
                     </>
                   )}
-                </View>
+                </Verse>
               )
             })}
           </View>

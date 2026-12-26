@@ -27,40 +27,53 @@ export function Effects({ kind, still, sun }: Conditions) {
     return () => cancelAnimation(p)
   }, [kind, still])
   const move = useDerivedValue(() => [
-    { translateX: windy ? p.value * w : 0 },
+    { translateX: windy ? p.value * w : snow ? 8 * Math.sin(p.value * 2 * Math.PI) : 0 },
     { translateY: windy ? 0 : p.value * h },
+  ])
+  const far = useDerivedValue(() => [
+    { translateX: windy ? ((p.value * 2) % 1) * w : snow ? -6 * Math.sin(p.value * 4 * Math.PI) : 0 },
+    { translateY: windy ? 0 : ((p.value * 2) % 1) * h },
   ])
   return (
     <View style={StyleSheet.absoluteFill} onLayout={(e) => size(e.nativeEvent.layout)}>
       {w > 0 && h > 0 && (
         <Canvas style={StyleSheet.absoluteFill}>
           {kind === 'clear' && sun >= 0 && sun <= 1 && (
-            <Circle
-              cx={w * (0.1 + 0.8 * sun)}
-              cy={h * (0.68 - 0.52 * Math.sin(sun * Math.PI))}
-              r={16}
-              color="#ffc56788"
-            />
+            <Group>
+              {[44, 28, 15].map((r, i) => (
+                <Circle
+                  key={r}
+                  cx={w * (0.1 + 0.8 * sun)}
+                  cy={h * (0.68 - 0.52 * Math.sin(sun * Math.PI))}
+                  r={r}
+                  color={['#ffc56717', '#ffc5672e', '#ffc56788'][i]}
+                />
+              ))}
+            </Group>
           )}
           {wet && (
-            <Group transform={move}>
-              {Array.from({ length: 84 }, (_, i) => {
-                const n = i % 42,
-                  x = ((n * 67) % w) - (i >= 42 && windy ? w : 0),
-                  y = ((n * 37) % h) - (i >= 42 && !windy ? h : 0)
-                return snow ? (
-                  <Circle key={i} cx={x} cy={y} r={1 + (n % 3)} color="#fffaf0cd" />
-                ) : (
-                  <Rect
-                    key={i}
-                    x={x}
-                    y={y}
-                    width={windy ? 32 : 1}
-                    height={windy ? 1 : 15}
-                    color="#fffaf0aa"
-                  />
-                )
-              })}
+            <Group>
+              {[move, far].map((motion, layer) => (
+                <Group key={layer} transform={motion}>
+                  {Array.from({ length: 42 }, (_, i) => {
+                    const n = (i % 21) + layer * 21,
+                      x = ((n * 67) % w) - (i >= 21 && windy ? w : 0),
+                      y = ((n * 37) % h) - (i >= 21 && !windy ? h : 0)
+                    return snow ? (
+                      <Circle key={i} cx={x} cy={y} r={1 + layer + (n % 2)} color="#fffaf0cd" />
+                    ) : (
+                      <Rect
+                        key={i}
+                        x={x}
+                        y={y}
+                        width={windy ? 23 + layer * 13 : 1}
+                        height={windy ? 1 : 10 + layer * 6}
+                        color="#fffaf0aa"
+                      />
+                    )
+                  })}
+                </Group>
+              ))}
             </Group>
           )}
           {snow && <Rect x={0} y={h - 4} width={w} height={4} color="#fffaf0cc" />}

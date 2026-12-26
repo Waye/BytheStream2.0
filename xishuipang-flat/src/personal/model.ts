@@ -27,6 +27,7 @@ export function fresh(deviceLabel: string) {
     positions: {} as Record<string, number>,
     queue: [] as string[],
     current: '',
+    duration: 0,
     book: 19,
     chapter: 23,
     verse: 1,
@@ -106,6 +107,13 @@ export function decode(raw: string, device: string): Personal {
   for (const k of ['fav', 'liked', 'queue', 'recent'] as const) out[k] = ids(d[k])
   out.playlists = lists(d.playlists)
   out.current = out.queue.includes(str(d.current)) ? str(d.current) : out.queue[0] || ''
+  if (
+    out.current === d.current &&
+    typeof d.duration === 'number' &&
+    Number.isFinite(d.duration) &&
+    d.duration > 0
+  )
+    out.duration = d.duration
   out.theme = num(d.theme, 0, 6, 0)
   out.size = num(d.size, 0, 3, 1)
   out.version = num(d.version, 0, 4, 0)
@@ -207,6 +215,7 @@ export function merge(a: Personal, b: Personal) {
     deviceLabel: a.deviceLabel,
     weatherSource: a.weatherSource,
     current: a.current || b.current,
+    duration: a.current ? a.duration : b.duration,
     rate: a.current ? a.rate : b.rate,
     queue: union(a.queue, b.queue),
     notes,

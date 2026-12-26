@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { View, useWindowDimensions } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Feather from '@expo/vector-icons/Feather'
@@ -7,17 +7,21 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
+  withTiming,
+  Easing,
   runOnJS,
   cancelAnimation,
 } from 'react-native-reanimated'
 import { usePrefs, useSession, session } from '../personal/state'
 import { Paper, Icon, T, Tap, Btn, Pic, Rule, flex, row, color, go, buzz, blockSwipeClick } from '../ui'
+import { settlePage, elasticOffset } from '../motion'
 import { Home, Archive } from '../magazine'
 import { Listen, Mini } from '../listen'
 import { Bible } from '../bible'
 import { Profile } from '../profile'
 
-const pages = [Home, Archive, Listen, Bible, Profile]
+const pages = [Home, Archive, Listen, Bible, Profile].map((Component) => React.memo(Component))
+const lastPage = pages.length - 1
 const tabs: [Icon, string][] = [
   ['book-open', '首页'],
   ['columns', '期刊'],
@@ -105,7 +109,19 @@ function Pager() {
     start = useSharedValue(0),
     step = useSharedValue(0)
   const prev = useRef({ width, tab })
-  useEffect(() => {
+  const settling = useRef(-1)
+  const selectAfterSwipe = React.useCallback((next: number) => {
+    settling.current = next
+    select(next)
+  }, [])
+  useLayoutEffect(() => {
+    // A swipe already has a velocity-aware animation on the UI thread.
+    if (!still && prev.current.width === width && settling.current === tab) {
+      prev.current = { width, tab }
+      settling.current = -1
+      return
+    }
+    settling.current = -1
     const snap = still || prev.current.width !== width || Math.abs(prev.current.tab - tab) > 1
     prev.current = { width, tab }
     cancelAnimation(offset)
@@ -127,9 +143,9 @@ function Pager() {
     })
     .onUpdate((e) => {
       const raw = start.value + e.translationX
-      const edge = Math.max(-4 * width, Math.min(0, raw))
-      offset.value = edge + (raw - edge) * 0.18
-      const impulse = Math.floor(Math.abs(e.translationX) / Math.max(65, width * 0.22))
+      offset.value = elasticOffset(raw, width, lastPage)
+      const interval = Math.max(52, width * (Math.abs(e.velocityX) > 900 ? 0.15 : 0.23))
+      const impulse = Math.floor(Math.abs(e.translationX) / interval)
       if (impulse > step.value) {
         step.value = impulse
         runOnJS(buzz)(Math.abs(e.velocityX) > 900 ? 2 : 0)
@@ -137,12 +153,7 @@ function Pager() {
     })
     .onEnd((e) => {
       runOnJS(blockSwipeClick)()
-      const dx = e.translationX
-      const fast = Math.abs(e.velocityX) > 670 && Math.abs(dx) > 35 && dx * e.velocityX > 0
-      const next = Math.max(
-        0,
-        Math.min(4, tab + (Math.abs(dx) > width * 0.48 || fast ? (dx < 0 ? 1 : -1) : 0)),
-      )
+      const next = settlePage(tab, width, e.translationX, e.velocityX, lastPage)
       offset.value = still
         ? -next * width
         : withSpring(-next * width, {
@@ -153,7 +164,7 @@ function Pager() {
           })
       if (next !== tab) {
         runOnJS(buzz)(2)
-        runOnJS(select)(next)
+        runOnJS(selectAfterSwipe)(next)
       }
     })
     .onFinalize((_, ok) => {
@@ -163,7 +174,9 @@ function Pager() {
     <GestureDetector gesture={pan} touchAction="pan-y">
       <View style={[flex, { overflow: 'hidden' }]} onLayout={(e) => resize(e.nativeEvent.layout.width)}>
         {width > 0 && (
-          <Animated.View style={[{ flexDirection: 'row', height: '100%', width: width * 5 }, style]}>
+          <Animated.View
+            style={[{ flexDirection: 'row', height: '100%', width: width * pages.length }, style]}
+          >
             {pages.map((_, i) =>
               Math.abs(tab - i) <= 1 ? (
                 <Paper key={i} dark={i === 2}>
@@ -179,14 +192,42 @@ function Pager() {
     </GestureDetector>
   )
 }
+// Keep the pager mounted while the bars move out. Use measured heights so
+// larger system fonts and a folded player reclaim exactly their own space.
+function ReaderBar({ top = false, children }: { top?: boolean; children: React.ReactNode }) {
+  const full = useSession((s) => s.full)
+  const still = usePrefs((s) => s.prefersStill)
+  const [height, measure] = useState(0)
+  const amount = useSharedValue(full ? 0 : 1)
+  useLayoutEffect(() => {
+    const next = full ? 0 : 1
+    amount.value = still ? next : withTiming(next, { duration: 220, easing: Easing.out(Easing.cubic) })
+  }, [full, still])
+  const style = useAnimatedStyle(() => {
+    const margin = (amount.value - 1) * height
+    return { opacity: amount.value, marginTop: top ? margin : 0, marginBottom: top ? 0 : margin }
+  })
+  return (
+    <Animated.View
+      onLayout={(e) => measure(e.nativeEvent.layout.height)}
+      aria-hidden={full}
+      accessibilityElementsHidden={full}
+      importantForAccessibility={full ? 'no-hide-descendants' : 'auto'}
+      pointerEvents={full ? 'none' : 'auto'}
+      style={[{ flexShrink: 0 }, style]}
+    >
+      {children}
+    </Animated.View>
+  )
+}
 export default function Index() {
   const { width } = useWindowDimensions(),
     full = useSession((s) => s.full),
     c = color()
-  const rail = width >= 1080 && !full
+  const rail = width >= 1080
   return (
     <SafeAreaView style={[flex, { flexDirection: 'row', backgroundColor: c.bg }]}>
-      {rail && (
+      {rail && !full && (
         <View style={{ width: 210, borderRightWidth: 1, borderColor: c.line, padding: 22, gap: 26 }}>
           <Brand />
           <T muted size={11} style={{ letterSpacing: 3 }}>
@@ -200,8 +241,8 @@ export default function Index() {
           </T>
         </View>
       )}
-      <View style={flex}>
-        {full ? (
+      <View style={[flex, { overflow: 'hidden' }]}>
+        {full && (
           <View
             style={{
               position: 'absolute',
@@ -214,7 +255,8 @@ export default function Index() {
           >
             <Btn icon="minimize" label="退出全屏" onPress={() => session({ full: false })} />
           </View>
-        ) : (
+        )}
+        <ReaderBar top>
           <View style={[row, { paddingHorizontal: 16, minHeight: 60, gap: 4 }]}>
             {!rail && <Brand />}
             {width >= 680 && (
@@ -226,19 +268,19 @@ export default function Index() {
             <Btn icon="search" label="搜索" onPress={() => go('search')} />
             <Btn icon="sliders" label="设置" onPress={() => go('settings')} />
           </View>
-        )}
+        </ReaderBar>
         <Pager />
-        {!full && (
+        <ReaderBar>
           <Paper dark>
             <Mini />
           </Paper>
-        )}
-        {!rail && !full && (
-          <>
-            <Rule />
-            <Navigation />
-          </>
-        )}
+          {!rail && (
+            <>
+              <Rule />
+              <Navigation />
+            </>
+          )}
+        </ReaderBar>
       </View>
     </SafeAreaView>
   )

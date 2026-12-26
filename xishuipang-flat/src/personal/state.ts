@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { create } from 'zustand'
 import { fresh, legacy, decode, merge, backup, Personal } from './model'
 import * as db from './db'
+import { changedFields, progress } from './checkpoint'
 
 export const uid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9)
 const device = Platform.OS + ' · ' + uid().slice(-5).toUpperCase()
@@ -16,8 +17,32 @@ export const toggle = (list: string[], id: string) =>
 let start: Promise<void> | undefined
 let writes = Promise.resolve()
 let silent = false
+let saved: Personal | undefined
+let pending: Personal | undefined
+// Coalesce synchronous store notifications (e.g. pause + final timestamp).
+// Compare to the last *successful* snapshot so a failed full save is retried.
+function schedule(data: Personal) {
+  if (pending) {
+    pending = data
+    return
+  }
+  pending = data
+  Promise.resolve().then(() => flushChanges())
+}
+function flushChanges() {
+  if (!pending) return
+  const data = pending
+  pending = undefined
+  void enqueue(data)
+}
 function enqueue(data: Personal, copy = false) {
-  const next = writes.then(() => db.write(backup(data), copy))
+  const next = writes.then(async () => {
+    const kind = copy || !saved ? 'profile' : changedFields(saved, data)
+    if (kind === 'none') return
+    if (kind === 'progress') await db.saveProgress(progress(data))
+    else await db.write(backup(data), copy)
+    saved = data
+  })
   writes = next.catch(() => session({ error: '本机保存失败，先导出资料并检查剩余空间或其他窗口。' }))
   return next
 }
@@ -42,14 +67,17 @@ export function initialize() {
         change(legacy((k) => values.get(k) ?? null, device))
         await db.write(backup(prefs()))
       }
+      saved = prefs()
       usePrefs.subscribe((s) => {
-        if (!silent) void enqueue(s)
+        if (!silent) schedule(s)
       })
       session({ ready: true })
     })().catch(() => session({ ready: true, error: '无法读取本机资料，本次更改仅在内存中，已保留原件。' }))
   return start
 }
 export async function transfer(input?: string) {
+  flushChanges()
+  await writes
   const raw = input ?? (await db.previous())
   if (!raw) throw Error('没有备份')
   const incoming = decode(raw, device)
