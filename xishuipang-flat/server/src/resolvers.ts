@@ -167,7 +167,7 @@ async function buildVolume(volNum: number, loaders: Loaders): Promise<GqlVolume 
   if (!toc && articles.length === 0) return null;
   return {
     id: volNum,
-    subtitle: toc?.subtitle || '',
+    subtitle: toc?.subtitle || toc?.theme || '',
     count: articles.filter(a => a.id.endsWith('_s')).length,
     coverSlug: findCoverSlug(articles),
     coverImage: findCoverImage(articles),
@@ -226,7 +226,7 @@ export const resolvers = {
         // Never transfer every article body from Atlas just to count the issues.
         const [tocs, rows, covers] = await Promise.all([
           col<TocDoc>('TableOfContents').find({ volume, character: 'simplified' },
-            { projection: { _id: 0, volume: 1, subtitle: 1 } }).toArray(),
+            { projection: { _id: 0, volume: 1, subtitle: 1, theme: 1 } }).toArray(),
           articles.find(simplified, { projection: { _id: 0, volume: 1 } }).toArray(),
           articles.find({
             ...simplified,
@@ -238,9 +238,10 @@ export const resolvers = {
         return page.map(id => {
           const vs = String(id);
           const cover = covers.find(a => a.volume === vs);
+          const toc = tocs.find(t => t.volume === vs);
           return {
             id,
-            subtitle: tocs.find(t => t.volume === vs)?.subtitle || '',
+            subtitle: toc?.subtitle || toc?.theme || '',
             count: counts.get(vs) || 0,
             coverSlug: cover?.id || null,
             coverImage: extractFirstImage(cover?.content),

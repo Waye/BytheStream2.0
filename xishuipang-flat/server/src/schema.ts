@@ -66,10 +66,10 @@ export const typeDefs = /* GraphQL */ `
     article: Article         # 按需 resolve
   }
 
-  # ─────────────────────────── 音频（接口先行，暂不实现） ───────────────────────────
+  # ─────────────────────────── 音频 ───────────────────────────
   """
-  音频节目 — schema 先定好，resolver 返 mock/空数据。
-  将来接入：上传 mp3 → 后台切 HLS 分片 → 存 R2/S3 → streamUrl 返回带签名的 m3u8。
+  从已生成的期刊音频索引读取节目。
+  索引中没有的文章不返回可播放链接。
   注意：音频"喜欢"在客户端本地存储，不走这个 schema。
   """
   type AudioEpisode {
@@ -79,7 +79,7 @@ export const typeDefs = /* GraphQL */ `
     volume: Int
     durationSeconds: Int!
     coverImage: String
-    """HLS 播放清单 URL（带短时效签名 token）。现在返回 null。"""
+    """期刊录音的播放地址。"""
     streamUrl: String
     streamExpiresAt: String
   }

@@ -468,7 +468,7 @@ function extended(action,node,ev){
   case 'devStart':host?.connect($('devAddress').value.trim());return true
   case 'devStop':host?.connect('');return true
   // @preview-only-end
-  case 'about':dialog('关于溪水旁','<p>'+(S.online?'GraphQL · 已连接':connecting?'GraphQL · 连接中':'随包原稿')+' · '+D.volumes.length+' 期</p>'+[['sources','内容来源'],
+  case 'about':dialog('关于溪水旁','<p>'+(S.online?'GraphQL · 已连接':connecting?'GraphQL · 连接中':'随包原稿')+' · '+D.volumes.length+' 期</p>'+[['sources','内容来源'],['toExpo','导出到新版溪水旁'],
   // @preview-only-start
   ...(host&&globalThis.streamDev?[['previewDev','开发预览']]:[]),
   // @preview-only-end
@@ -562,6 +562,13 @@ function extended(action,node,ev){
   case 'delOK':S.notes=S.notes.filter(n=>n.id!==a);storeNotes();render();return true
   case 'shareVerse':shareText(verseLabel(S.book,S.chapter,S.verse)+' · '+(S.parallel?'和合本 / ASV':versions[S.remoteLoading?0:S.version])+'\n'+verseNow(S,D));return true
   case 'shareNote':shareText(noteText(S.notes.find(n=>n.id===a)));return true
+  case 'toExpo':{
+   if(!writeOK){msg('原笔记未成功读取，请检查存储后重试');return true}
+   const data=Object.fromEntries(initialPrefs.map(k=>[k,S[k]]))
+   const raw=JSON.stringify({format:'stream-reader',schema:1,data:{...data,notes:S.notes,marks:S.marks}})
+   dialog('导出到新版溪水旁','<p>包含私人笔记、歌单、收藏和设置。请全选并复制，仅粘贴到新版「我的 → 迁移资料」。音频文件需重新下载。</p><textarea readonly id="copyText">'+escapeXML(raw)+'</textarea>')
+   $('copyText').select();return true
+  }
   case 'export':exportNotes();return true
 
   case 'track':if(a!==S.current||!S.playing)play(a);go('player');return true;

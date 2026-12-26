@@ -105,12 +105,19 @@ async function run(){
    assert.equal(s.getState().audioPosition,43)
    assert(s.getState().playing)
    s.getState().togglePlay();assert(!state.playing)
+   engine.setOptions({rate:1.5,shuffle:false,repeat:0,sleep:0})
+   await delay()
+   assert.equal(playlist.rate,1.5)
+   s.getState().next()
+   await delay();await delay()
+   assert.equal(state.id,tracks[3].id)
+   assert.equal(playlist.rate,1)
    await s.getState().toggleFavAudio(tracks[0])
    await restored.changeDownload(tracks[0].id,true)
    assert(s.getState().favAudioIds.has(tracks[0].id))
    assert.equal(restored.useDownloads.getState().ids.length,3)
    assert.equal((await files.readDirectoryAsync(root+'/stream-audio')).length,3)
-   console.log('PASS: MP3, M4A, Mandarin, English, invalid media, duplicate downloads, offline restart, 100 switches, remote skip, pause, resume, seek, favorites retained')
+   console.log('PASS: MP3, M4A, Mandarin, English, invalid media, duplicate downloads, offline restart, 100 switches, remote skip, speed reset, pause, resume, seek, favorites retained')
   } finally {stop()}
  } finally { await fs.rm(root,{recursive:true,force:true}) }
 }

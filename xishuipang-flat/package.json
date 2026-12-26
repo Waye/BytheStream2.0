@@ -4,9 +4,17 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "dev": "expo start",
-    "dev:web": "expo start --web",
-    "dev:ios": "expo start --ios"
+    "dev": "npm run reader:prepare && expo start",
+    "dev:web": "npm run reader:prepare && expo start --web",
+    "dev:ios": "npm run reader:prepare && expo start --ios",
+    "reader:prepare": "node scripts/prepare-reader.cjs",
+    "typecheck": "tsc --noEmit",
+    "reader:test": "node --test tests/reader*.test.cjs",
+    "ios": "npm run reader:prepare && expo run:ios",
+    "android": "npm run reader:prepare && expo run:android",
+    "web": "npm run reader:prepare && expo start --web",
+    "start": "npm run reader:prepare && expo start --dev-client",
+    "export:web": "npm run reader:prepare && expo export --platform web"
   },
   "dependencies": {
     "@apollo/client": "^3.14.1",
@@ -34,11 +42,25 @@
     "react-native-screens": "~4.4.0",
     "react-native-web": "~0.19.13",
     "rxjs": "^7.8.2",
-    "zustand": "^4.5.5"
+    "zustand": "^4.5.5",
+    "expo-sqlite": "~15.1.4",
+    "@shopify/react-native-skia": "1.5.0",
+    "react-native-reanimated": "~3.16.1",
+    "expo-haptics": "~14.0.1",
+    "react-native-webview": "13.12.5",
+    "expo-location": "~18.0.10",
+    "expo-font": "~13.0.4",
+    "@expo/vector-icons": "~14.0.4",
+    "expo-dev-client": "~5.0.20",
+    "expo-clipboard": "~7.0.1",
+    "@react-navigation/native": "7.2.2"
   },
   "devDependencies": {
     "@babel/core": "^7.24.0",
     "@types/react": "~18.3.12",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "three": "0.170.0",
+    "esbuild": "0.25.12",
+    "@types/three": "0.170.0"
   }
 }

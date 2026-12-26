@@ -1,8 +1,10 @@
-# 溪水旁 · 设备开发版
+# 溪水旁 · 旧版 WebView 对照工程
+
+当前主线在 [Expo 工程](../xishuipang-flat/)，启动新版请看[三端手册](../docs/EXPO.md)。本页仅适用于之前的设备安装包。
 
 期刊服务见[只读验收说明](../docs/OPERATIONS.md)。已配置 HTTPS 地址时自动连接。使用本机 Atlas 配置时双击 [Check-GraphQL.command](Check-GraphQL.command)，预览仅监听本机。
 
-本目录是独立的三端构建入口。界面和内容共用 ../design/stream-05/source 与其目录数据。iOS 通过 WKWebView，Android 通过 WebView 展示同一套界面。系统播放、锁屏媒体控制、分享和离线音频由 Swift 与 Java 处理。旧 Expo 项目保留在 ../xishuipang-flat，共享其中的原生播放器和经文工具。两个工程的本机数据库彼此独立。
+本目录是独立的三端构建入口。界面和内容共用 ../design/stream-05/source 与其目录数据。iOS 通过 WKWebView，Android 通过 WebView 展示同一套界面。系统播放、锁屏媒体控制、分享和离线音频由 Swift 与 Java 处理。新版 Expo 项目位于 ../xishuipang-flat，共享其中的原生播放器和经文工具。两个工程的本机数据库彼此独立。
 
 ## Mac 上使用
 

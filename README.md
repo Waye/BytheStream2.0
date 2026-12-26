@@ -2,9 +2,15 @@
 
 # 溪水旁 · By the Stream
 
-**多伦多华人福音堂的随身教会杂志**　｜　1.1.0 · 内测 4　｜　iPhone、iPad、Android、网页
+**多伦多华人福音堂的随身教会杂志**　｜　Expo 迁移预览　｜　iPhone、iPad、Android、网页
 
 从一篇弟兄姊妹的见证开始。读到引用的经文，点开中英对照，听一段朗读，写下今天的回应。下次出门前，也可以把主日信息下载到手机，路上接着听。
+
+**运行新版**　[三端安装、热更新、数据迁移与验收](docs/EXPO.md) · [Expo 工程](xishuipang-flat/) · [只读数据服务](xishuipang-flat/server/)
+
+在已完成首次安装的 Mac 上，从仓库根目录执行 `bash xishuipang-flat/Preview.command`。浏览器打开 [localhost:8081](http://localhost:8081/)，已编译的 iOS 模拟器客户端会一起启动。OPPO 平板的安装与 USB 联调见手册。普通读者进入首页即可试读。
+
+> 以下短片、插画效果图和 Demo 压缩包展示上一版视觉设计。新版使用同一套插画和配色，页面、导航、播放控件和存储已经迁至 Expo。请用上面的入口验收新版。
 
 [![18 秒看溪水旁，手机横滑与播放、平板时间线和地图、电脑主日信息](docs/media/ByTheStream.gif)](docs/media/ByTheStream.mp4)
 
@@ -16,13 +22,13 @@
 
 **第一次体验**　拿到 `StreamReader-Demo.zip` 后先完整解压，双击 `START.html`。按左右方向键看介绍，点「打开应用」实际操作。访客可以直接使用，无需账号或数据库。
 
-**技术同工**　从 [安装与验收](docs/TESTING.md) 开始。已有开发环境可直接跳到 [下次联调](#下次联调)。在源码目录先运行 `cd mobile && STREAM_RELEASE=1 node build.cjs`，再打开 [图文演示](docs/demo.html)。技术包已带静态页面。
+**旧版演示准备**　参见[静态体验包手册](docs/TESTING.md)。在源码目录先运行 `cd mobile && STREAM_RELEASE=1 node build.cjs`，再打开 [图文演示](docs/demo.html)。技术包已带静态页面。
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
 | 给同工展示 | [六分钟演示与讲稿](docs/demo.html) · [独立的产品文案与图册](docs/PRODUCT.md) |
 | 安装、模拟、试读、记录问题 | [测试手册](docs/TESTING.md) · [使用帮助](mobile/build/release/public/support.html) |
-| 改页面、连接真机、同步刷新 | [三端开发](mobile/README.md) · [缓存和加载](docs/PERFORMANCE.md) |
+| 开发、连接真机、同步刷新 | [Expo 三端开发](docs/EXPO.md) · [旧版构建](mobile/README.md) |
 | 校对时间线与地图 | [经文依据、地点和制图说明](design/stream-05/ATLAS.md) |
 | 在 RTX 5070 上制作有声期刊 | [IndexTTS 合成、审听与 Cloudflare R2](docs/TTS.md) |
 | 搭建测试服务器、恢复登录、准备送审 | [部署顺序、账号和回退](docs/OPERATIONS.md) |
@@ -63,7 +69,7 @@
 | 4–5 分钟 | 时间线 → 使徒与教会 → 保罗前往罗马 → 看地图 → 经文 | “这段旅程从哪里出发，又在哪里停留？” |
 | 5–6 分钟 | 聆听 → 主日信息 → 加入喜欢或新歌单 → 下载 | “下次在车上想听哪一篇？” 无网时换用内置录音。 |
 
-## 这一版可以测什么
+## 随包内容与测试范围
 
 **体验包默认使用随包期刊。** 打开第 85 期、查看图片和搜索正文都可以断网完成。主日信息与中英文听经另有网络音源，播放成功也不能证明期刊后台已经连通。技术组可按[期刊服务联调说明](docs/OPERATIONS.md)单独验收。
 
@@ -74,43 +80,39 @@
 | 圣经 | 简繁和合本、ASV 三份离线文本。中英对照和朗读跟随。英文真人录音为 WEB，与 ASV 用词有差异，真人朗读高亮为估时。 |
 | 圣经时空 | 六个时期、38 个事件、42 个地点。其中 35 个事件可在地图查看。地点和连线为阅读示意。 |
 | 个人资料 | 访客优先。收藏、笔记、歌单和进度按设备保存。Google、Facebook、邮箱凭据均已过期，入口只说明状态。 |
-| 尚待完成 | 5070 实机合成与人工审听、R2 联通、真实服务与账号恢复、运营资料、正式签名和新版真机回归。本次没有发布。 |
+| 尚待完成 | 5070 实机合成与人工审听、R2 联通、正式服务与账号恢复、运营资料、正式签名和新版真机回归。本次没有发布。 |
 
-## 技术架构
+## 新版技术架构
 
 ```mermaid
 flowchart TD
-  A["期刊与图片快照"] --> B["三端构建"]
-  C["堂会目录与经文"] --> B
-  A --> T["IndexTTS 本地生成"]
-  T --> R["同工逐篇审听"]
-  R --> O["可选 R2 音频"]
-  R --> B
-  B --> U["共享阅读与聆听界面"]
-  U --> W["网页"]
-  U --> I["iOS 原生桥"]
-  U --> D["Android 原生桥"]
-  I --> P["系统播放与下载"]
-  D --> P
-  U -.-> G["可选 GraphQL 期刊服务"]
-  G --> H["Redis 或内存缓存"]
-  G --> M["MongoDB"]
-  O -.-> U
+  A["Expo Router · React Native · TypeScript"] --> B["Zustand 本机资料"]
+  A --> C["Apollo Client"]
+  A --> D["Swift / Android 播放服务"]
+  A --> E["Three.js 独立地图"]
+  B --> F["移动端 SQLite / 网页本地存储"]
+  C --> G["Fastify · Mercurius"]
+  G --> H["MongoDB Atlas"]
+  G --> I["Redis 或内存缓存"]
+  G --> J["有声期刊索引"]
+  K["RTX 5070 · IndexTTS"] --> L["人工审听"]
+  L --> M["Cloudflare R2"]
+  L --> J
+  M -.-> D
 ```
 
-- `design/stream-05/source` 负责页面、交互、地图、经节跟随和只读数据适配。`catalog` 存放聚会和音源目录。
-- `mobile/build.cjs` 组装内容与脚本。`mobile/web` 负责网页热刷新和原生桥。`mobile/ios`、`mobile/android` 接管媒体会话、锁屏、分享和文件。
-- `xishuipang-flat/modules/stream-playback` 与 `lib/scripture` 提供播放器和经文工具。开发入口是 `mobile`。原工程仍保留，交接包只收录当前运行需要的部分。
-- `xishuipang-flat/server` 为可选 Fastify + Mercurius 服务。读者的笔记、标记和收听记录不经过该接口。
-- `mobile/store/icon.jpg` 保留教会提供的原始图标。`node mobile/store/icon.cjs` 导出 iOS 与 Android 图标。导航继续沿用楷体「溪水旁」字标。
+- 新页面统一在 `xishuipang-flat/src/app/`，手机使用底栏，宽屏采用侧栏。手势使用 Gesture Handler 和 Reanimated。插图使用 Expo Image。首页天气在原生端使用 Skia，网页使用 Canvas。
+- 原刊、堂会消息、插画和矢量地理数据从 `design/stream-05` 生成。离线经文和主日目录沿用 `lib/scripture`。原生端只有地图页面需要 WebView。
+- 读者可在「我的 → 迁移资料」核对和合并旧资料。内容迁移有本地备份，音频需重新下载。笔记和划线不上传到期刊后端。
+- [真正连接 Atlas 的步骤和测试范围](docs/EXPO.md)与下方旧版命令分开。新开发版使用 `EXPO_PUBLIC_GRAPHQL_URL`，旧版使用 `STREAM_GRAPHQL_URL`。
 
-## 期刊数据验收
+## 旧版对照与接口验收
 
 本机无数据库时，在 `xishuipang-flat/server` 目录装好依赖后运行 `npm run test:reader`。它使用随包的 8 期原稿模拟 MongoDB，实际调用 App 查询和 GraphQL 后端，并检查三端阅读。详见[模拟与真库验收](docs/OPERATIONS.md)。
 
 已有 HTTPS 服务时设置 `STREAM_GRAPHQL_URL` 后重建，客户端会自动连接。直接用 Atlas 时，先按[只读验收说明](docs/OPERATIONS.md)配置 Mac 上的服务端 `.env`，再双击 [Check-GraphQL.command](mobile/Check-GraphQL.command)。在「关于与数据」查看当前来源和期数。打开随包范围以外的一篇文章，核对原图与搜索结果。切回离线不会停止播放。
 
-## 下次联调
+## 旧版 WebView 联调
 
 在 Mac 的项目根目录打开终端。需 Node 20+、FFmpeg、Xcode 与同一个可信局域网。首次在新机器构建要生成自己的本地密钥并安装配套开发包。
 

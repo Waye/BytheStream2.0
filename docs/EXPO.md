@@ -1,0 +1,99 @@
+# 溪水旁 Preview · 开发与内测
+
+同一套 React Native 页面供 iPhone、iPad、Android 和 Web 使用。进入首页就能试读，不用登录。原有 WebView 版仍在 `mobile/`，用于对照和迁移。两个 App 可以并存，请先保留旧版及其本机资料。
+
+## 在这台 Mac 上继续
+
+如果网页和模拟器已经打开，保留终端即可。需要重新开时，在 Mac 终端运行以下命令。
+
+```bash
+cd ~/Desktop/BytheStream2.0/xishuipang-flat
+bash Preview.command
+```
+
+- 浏览器访问 [本机网页](http://localhost:8081/)。脚本会安装已编译的模拟器客户端。若尚未编译，请先执行下方的首次安装步骤。
+- 已配置 `server/.env` 时，脚本在本机端口 4000 启动只读 GraphQL，或复用已有服务。未配置时可以在「我的 → 个人设置 → 期刊数据」选「仅随包期刊」。本机预览不会启动登录、上传或正式 Redis。
+- 修改 `src/` 下的 TSX 可触发 Fast Refresh。改原刊、插画、海岸线或 `scripts/globe.ts` 后运行 `npm run reader:prepare`。若切换数据结构后看到旧界面，重新载入客户端。改服务端后重启对应服务。改原生模块、权限或依赖后重新预构建和编译。
+- 按 Ctrl+C 停止这次新开的服务。排错看 `.expo/build/` 中的 `metro.log`、`graphql.log`、`simulator.log`、`ios.log`、`android.log`。日志留在本机。
+
+### OPPO Pad mini
+
+先完成 Android 编译并开启上述预览。将已启用 USB 调试的平板用数据线连到 Mac，确认自己认可的电脑。另开一个终端运行以下命令。
+
+```bash
+bash ~/Desktop/BytheStream2.0/xishuipang-flat/OPPO.command
+```
+
+脚本仅在检测到一台已授权的 OPPO USB 设备时继续。它安装 arm64 调试包，用 ADB 将 8081、4000 转回 Mac，再打开 Preview。重新连接 USB 后如有需要可重新执行。平板自检曾报告无马达，检查按钮动画和跟手滑动即可。
+
+### iPhone 与 iPad 真机
+
+预览标识为 `com.xishuipang.reader.preview`。模拟器包不能装入真机。在 Xcode 中打开 `ios/Preview.xcworkspace`，选择 Preview 和目标设备。由有权限的开发者确认 Team 和签名，保持旧 App 标识不变。真机无法通过自己的 127.0.0.1 连接 Mac。连接可信局域网，用测试用 HTTPS GraphQL 服务地址启动独立 Metro，或直接测试随包内容。
+
+```bash
+cd ~/Desktop/BytheStream2.0/xishuipang-flat
+# 先结束占用 8081 的本机预览，按需配置 EXPO_PUBLIC_GRAPHQL_URL
+npm run start -- --lan
+```
+
+使用新装的开发客户端扫描 Metro 二维码。Expo Go 不包含本项目的原生播放模块。系统锁屏、电话打断、蓝牙和后台切歌需真机验收。
+
+## 首次安装
+
+从整个仓库开始，保留相邻的 `design/stream-05`。开发基线为 Node 20.19.4、Expo SDK 52、React Native 0.76.9、React 18、TypeScript strict。Mac 使用 Xcode、CocoaPods、JDK 17、Android SDK 和 platform-tools。首次安装需要访问 npm、CocoaPods、Google Maven 及 Gradle。自动构建脚本针对 Apple Silicon 模拟器与 ARM64 平板。
+
+```bash
+cd xishuipang-flat
+export PATH="$HOME/.nvm/versions/node/v20.19.4/bin:$PATH"
+npm ci
+(cd server && npm ci && npm run build)
+npm run reader:prepare
+./node_modules/.bin/expo prebuild --no-install
+(cd ios && pod install)
+bash scripts/build-preview.sh ios android
+bash Preview.command
+```
+
+可单独执行 `bash scripts/build-preview.sh ios` 或 `bash scripts/build-preview.sh android`。首次仅试网页可只执行 `npm ci`、`npm run web`。生成的 `ios/`、`android/` 和 `src/generated/` 按需重建。长期维护的原生播放代码位于 `modules/stream-playback/`。
+
+## 内容与本机资料
+
+| 内容 | 读取与保存方式 |
+| --- | --- |
+| 原刊、正文与图片 | Apollo 查询 Fastify + Mercurius。目录优先显示缓存或 8 期随包内容，联网更新，正文按篇读取。Expo Image 使用内存和磁盘缓存。 |
+| 目录之外的搜索 | 在线请求服务器，输入防抖。断网时搜索随包原稿。 |
+| 中英读经 | 按书卷读取本地简繁和合本和 ASV。文理和合、WEB 文本需要网络。英文音频使用 WEB，和 ASV 有用词差异。逐节滚动采用时长估算。 |
+| 笔记、划线、喜欢、歌单、进度 | Zustand 管理内存状态。原生端使用 SQLite WAL、版本检查与事务。网页使用同源 localStorage，离线音频放入 IndexedDB。不会把私人笔记发送给期刊后端。 |
+| 播放与离线 | Swift 和 Android 播放服务接管后台队列和系统控制。Web 采用浏览器媒体能力。主日信息和中英文听经支持按条下载。外站跨域策略可能影响浏览器下载。 |
+| 地图与天气 | 只在地图页面载入 Three.js，原生 WebView 和网页沙盒 iframe 隔离，使用本地矢量海岸线、地名和路线。天气使用原生 Skia 或网页 Canvas，定位和网络估位由读者主动选择。 |
+
+### 安全迁移
+
+1. 在已更新的旧版「关于溪水旁」点「导出到新版溪水旁」。若没有该选项，先更新旧版的开发预览，勿卸载旧 App。整个备份含私人笔记，只在自己的设备上传递。
+2. 新版先暂停音频，在「我的 → 迁移资料」复制当前资料自留一份。粘贴旧备份后核对数量，再点「备份当前资料并合并」。
+3. 核对同一节经文的多条笔记、设备名、标记、收藏、喜欢和自建歌单，退出并重开后再看一次。合并保留本机设备名、天气偏好和已有播放进度。需要时可两次确认还原上次导入前资料。只保留最近一次事务备份。
+4. 同一存储区的旧版数据首次启动会尝试自动读取。不同应用标识或不同网页来源不能互读，需手动导入。离线文件、账号凭据不会迁移，音频需重新下载。确认成功后清理剪贴板。
+
+## 只读数据与部署
+
+- 本机只读验收只从 `server/.env` 取 `MONGO_URI`、`MONGO_DB`，以具备读取权限的账号连接 MongoDB Atlas。仅把服务的公开地址写入客户端。不要提交 .env、数据库凭据或 R2 密钥。
+- 本轮真实只读验收得到 87 条目录记录、86 期有效期刊，第 86 期 10 篇，搜索「祷告」命中 125 篇。最新一期有声条目为 0。两段随包试听和教会主日音频属于其他来源。目录冷启动的一次测量为 26.8 秒，不能当作稳定性能指标。
+- 生产型测试服务在 `server` 目录用 `npm run build && npm start`，按需设置 `REDIS_URL`，未配置时使用内存缓存。限制 `CORS_ORIGINS` 为实际网页来源，默认保持访客模式。Google、Facebook、邮箱凭据按[部署手册](OPERATIONS.md)更新，认证流程需复测。
+- 期刊配音沿用[RTX 5070 上的 IndexTTS 与 Cloudflare R2 流程](TTS.md)。合成、校对、确认上传和音频索引更新后，再为服务配置 `AUDIO_STATE_PATH` 与 `AUDIO_BASE_URL`。在有录音的期数核对 GraphQL、首播和拖动进度。预览不会代替同工审听或自动上传。
+- 网页构建前将 `EXPO_PUBLIC_GRAPHQL_URL` 设置为有权限使用的 HTTPS 地址，路径以 `/graphql` 结尾。执行 `npm run export:web`，把 `dist/` 放在支持将页面路由回退到 index.html 的静态服务。未设置地址的发布构建只使用随包期刊。
+- 上架前核对届时的 SDK 和签名要求，决定正式包名与旧版资料升级策略，完成隐私与授权复核以及两台真机回归。当前是独立开发版，不会自动提交商店。
+
+## 回归检查
+
+```bash
+npm run reader:prepare
+npm run typecheck
+(cd server && npm run test:reader && node test-cache.mjs)
+npm run reader:test
+node tests/playback.cjs
+./node_modules/.bin/expo export --platform all --max-workers 2 --output-dir .expo/out
+```
+
+测试机需有 sqlite3 命令。服务端测试使用固定原稿和模拟缓存故障，播放器测试替换系统适配器，均不能代替真机或真实 Redis。全平台导出验证打包，原生编译结果另看 Xcode 与 Gradle 日志。
+
+同工演示时从第 86 期进入一篇文章，打开经文引用，点一节写两次感悟。在聆听页试两段录音，第一段调快后切到第二段，确认回到 1×。选一条主日信息和一章英文圣经下载，断网重启后播放，再测试锁屏暂停、继续和切歌。最后横竖屏切换，检查插图、文字、跟手翻页和地图。天气预览可直接选「雪」，不必授权定位。

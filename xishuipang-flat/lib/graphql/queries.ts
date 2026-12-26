@@ -155,7 +155,7 @@ export const REMOVE_FAVORITE = gql`
   }
 `;
 
-// ─────────────────────────── 音频（接口占位） ───────────────────────────
+// ─────────────────────────── 期刊音频 ───────────────────────────
 export const GET_AUDIO_EPISODE = gql`
   query GetAudioEpisode($id: ID!) {
     audioEpisode(id: $id) { ...AudioEpisodeFields }
@@ -165,7 +165,6 @@ export const GET_AUDIO_EPISODE = gql`
 
 export const GET_AUDIO_EPISODES = gql`
   query GetAudioEpisodes($volume: Int) {
-    audioEpisodes(volume: $volume) { ...AudioEpisodeFields }
+    audioEpisodes(volume: $volume) { id title author volume durationSeconds coverImage }
   }
-  ${AUDIO_EPISODE_FIELDS}
 `;
