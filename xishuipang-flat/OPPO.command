@@ -2,6 +2,10 @@
 # Install the arm64 development client alongside the archival app. Scope USB actions to one OPPO.
 set -euo pipefail
 cd "$(dirname "$0")"
+case "${1:-}" in
+  ''|--check) ;;
+  *) echo '用法：bash OPPO.command [--check]'; exit 2 ;;
+esac
 adb="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
 if [ ! -x "$adb" ]; then adb=$(command -v adb) || { echo '找不到 Android platform-tools。'; exit 1; }; fi
 apk="$PWD/android/app/build/outputs/apk/debug/app-debug.apk"
@@ -38,7 +42,11 @@ brand=$(pad shell getprop ro.product.brand | tr -d '\r' | tr '[:upper:]' '[:lowe
 model=$(pad shell getprop ro.product.model | tr -d '\r')
 if [ "$brand" != oppo ]; then status "USB 设备为 $brand ${model}，未识别为 OPPO，已停止。"; exit 1; fi
 status "已识别 OPPO ${model}，准备安装溪水旁 Preview。"
-if ! pad install -r "$apk"; then status '安装未成功。请检查平板上的安装提示和上方 ADB 报错。'; exit 1; fi
+if ! pad install -r "$apk" 2>&1 | tee -a "$log"; then status '安装未成功。请检查平板上的安装提示和上方 ADB 报错。'; exit 1; fi
+if ! pad shell pm path com.xishuipang.reader.preview | grep '^package:' >/dev/null; then
+  status '安装后无法确认预览版包名。请先检查 USB 连接和系统安装提示。'
+  exit 1
+fi
 status '安装成功，正在连接热更新服务。'
 for port in 8081 4000; do
   target=$(pad reverse --list | awk -v spec="tcp:$port" '$2==spec{print $3}')
@@ -48,5 +56,11 @@ for port in 8081 4000; do
   fi
   pad reverse "tcp:$port" "tcp:$port"
 done
-pad shell am start -W -a android.intent.action.VIEW -d 'exp+xishuipang://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' com.xishuipang.reader.preview
+pad shell am start -W -a android.intent.action.VIEW -d 'exp+xishuipang://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' com.xishuipang.reader.preview 2>&1 | tee -a "$log"
 status '已发送启动请求。请保持 USB 连接和 Preview.command 窗口运行。'
+if [ "${1:-}" = --check ]; then
+  status '请等预览页打开并收起通知。按回车检查连接并保存一张本地截图，输入 n 跳过。'
+  read -r choice || exit 0
+  [ -z "$choice" ] || exit 0
+  bash ./Check-OPPO.command
+fi

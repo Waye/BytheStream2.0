@@ -77,3 +77,10 @@ for scenario in captured background switched invalid; do
   if grep -q 'install -r' calls; then exit 1; fi
   echo "PASS $scenario"
 done
+scenario=single
+rm -f .expo/build/oppo-preview.png
+printf 'n\n' | bash OPPO.command --check >out
+[ ! -e .expo/build/oppo-preview.png ]
+printf '\n' | bash OPPO.command --check >out
+[ -s .expo/build/oppo-preview.png ]
+echo 'PASS install + check, capture only on confirmation'
