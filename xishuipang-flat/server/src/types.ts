@@ -17,6 +17,7 @@ export interface TocDoc {
   character: string;
   articles?: TocArticleEntry[];
   subtitle?: string;
+  theme?: string;
 }
 
 export interface TocArticleEntry {

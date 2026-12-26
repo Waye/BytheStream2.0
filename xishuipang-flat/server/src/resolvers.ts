@@ -1,3 +1,4 @@
+import { emailEnabled, requestEmailCode, consumeEmailCode } from './email.js';
 import { col } from './db.js';
 import { getAudioEpisode, listAudioEpisodesForVolume } from './audio.js';
 import { cached } from './cache.js';
@@ -95,8 +96,8 @@ function parseArticleId(articleId: string): { volume: number; slug: string } | n
   return { volume, slug };
 }
 
-/** 查找或创建 OAuth 用户。按 (provider, providerId) 匹配，缺失时回落 email。 */
-async function upsertOAuthUser(args: {
+/** 按登录来源和稳定标识识别用户。不同来源不得仅因邮箱相同就覆盖原账号。 */
+async function findOrCreateUser(args: {
   provider: AuthProvider;
   providerId: string;
   email?: string;
@@ -106,28 +107,7 @@ async function upsertOAuthUser(args: {
   const users = col<UserDoc>('Users');
   const now = new Date();
 
-  let user = await users.findOne({ provider: args.provider, providerId: args.providerId });
-
-  if (!user && args.email) {
-    user = await users.findOne({ email: args.email });
-    if (user) {
-      await users.updateOne(
-        { _id: user._id },
-        {
-          $set: {
-            provider: args.provider,
-            providerId: args.providerId,
-            avatar: args.avatar ?? user.avatar,
-            name: user.name ?? args.name,
-            updatedAt: now,
-          },
-        },
-      );
-      user = (await users.findOne({ _id: user._id }))!;
-      return user;
-    }
-  }
-
+  const user = await users.findOne({ provider: args.provider, providerId: args.providerId });
   if (user) return user;
 
   const last = await users.find().sort({ id: -1 }).limit(1).toArray();
@@ -167,7 +147,7 @@ async function buildVolume(volNum: number, loaders: Loaders): Promise<GqlVolume 
   if (!toc && articles.length === 0) return null;
   return {
     id: volNum,
-    subtitle: toc?.subtitle || '',
+    subtitle: toc?.subtitle || toc?.theme || '',
     count: articles.filter(a => a.id.endsWith('_s')).length,
     coverSlug: findCoverSlug(articles),
     coverImage: findCoverImage(articles),
@@ -226,7 +206,7 @@ export const resolvers = {
         // Never transfer every article body from Atlas just to count the issues.
         const [tocs, rows, covers] = await Promise.all([
           col<TocDoc>('TableOfContents').find({ volume, character: 'simplified' },
-            { projection: { _id: 0, volume: 1, subtitle: 1 } }).toArray(),
+            { projection: { _id: 0, volume: 1, subtitle: 1, theme: 1 } }).toArray(),
           articles.find(simplified, { projection: { _id: 0, volume: 1 } }).toArray(),
           articles.find({
             ...simplified,
@@ -238,9 +218,10 @@ export const resolvers = {
         return page.map(id => {
           const vs = String(id);
           const cover = covers.find(a => a.volume === vs);
+          const toc = tocs.find(t => t.volume === vs);
           return {
             id,
-            subtitle: tocs.find(t => t.volume === vs)?.subtitle || '',
+            subtitle: toc?.subtitle || toc?.theme || '',
             count: counts.get(vs) || 0,
             coverSlug: cover?.id || null,
             coverImage: extractFirstImage(cover?.content),
@@ -262,6 +243,15 @@ export const resolvers = {
       const docs = await col<ArticleDoc>('Articles')
         .find(filter).skip(offset).limit(limit).toArray();
       return { articles: docs.map(toGqlArticle), total };
+    },
+
+    loginMethods: (_: unknown, __: unknown, ctx: { accounts: boolean }) => {
+      if (!ctx.accounts) return [];
+      const methods: GqlUser['provider'][] = [];
+      if (process.env.GOOGLE_CLIENT_IDS?.split(',').some(id => id.trim())) methods.push('GOOGLE');
+      if (process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET) methods.push('FACEBOOK');
+      if (emailEnabled()) methods.push('EMAIL');
+      return methods;
     },
 
     me: async (_: unknown, __: unknown, ctx: { userId?: number }) => {
@@ -340,7 +330,7 @@ export const resolvers = {
       { idToken }: { idToken: string },
     ): Promise<GqlAuthPayload> => {
       const profile = await verifyGoogleIdToken(idToken);
-      const user = await upsertOAuthUser({
+      const user = await findOrCreateUser({
         provider: 'google',
         providerId: profile.providerId,
         email: profile.email,
@@ -356,7 +346,7 @@ export const resolvers = {
       { accessToken }: { accessToken: string },
     ): Promise<GqlAuthPayload> => {
       const profile = await verifyFacebookAccessToken(accessToken);
-      const user = await upsertOAuthUser({
+      const user = await findOrCreateUser({
         provider: 'facebook',
         providerId: profile.providerId,
         email: profile.email,
@@ -365,6 +355,17 @@ export const resolvers = {
       });
       const token = signToken({ userId: user.id, provider: 'facebook' });
       return { token, user: toGqlUser(user) };
+    },
+
+    requestEmailCode: (_: unknown, { email }: { email: string }, ctx: { ip: string }) =>
+      requestEmailCode(email, ctx.ip),
+
+    loginWithEmail: async (
+      _: unknown, { email, code }: { email: string; code: string },
+    ): Promise<GqlAuthPayload> => {
+      const verified = await consumeEmailCode(email, code);
+      const user = await findOrCreateUser({ provider: 'email', providerId: verified, email: verified });
+      return { token: signToken({ userId: user.id, provider: 'email' }), user: toGqlUser(user) };
     },
 
     loginOrRegister: async (

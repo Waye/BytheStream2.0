@@ -22,7 +22,6 @@ bundle(){
 }
 export STREAM_RELEASE=1
 node build.cjs
-node tests/session.cjs
 mod=../xishuipang-flat/modules/stream-playback/android/src/main
 out=$(mktemp -d "$PWD/build/bundle.XXXXXX")
 trap 'rm -rf "$out"' EXIT

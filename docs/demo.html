@@ -13,13 +13,13 @@
 #film::backdrop{background:#041321ce}#film video{display:block;width:100%;max-height:76vh}#film form{text-align:right}#film button{color:white;background:transparent;cursor:pointer;border:none;font:16px system-ui;padding:10px 14px}
 </style>
 <div>
-<header><div class="brand"><img src="../mobile/store/play-icon.png" alt=""><div><b>溪水旁</b><small>多伦多华人福音堂</small></div></div><nav><small>同工内测　1.1.0</small><a class="open" href="../mobile/build/release/public/index.html" target="_blank" rel="noopener">打开应用 ↗</a></nav></header>
+<header><div class="brand"><img src="../mobile/store/play-icon.png" alt=""><div><b>溪水旁</b><small>多伦多华人福音堂</small></div></div><nav><small>同工内测　Expo Preview</small><a class="open" href="http://localhost:8081/" target="_blank" rel="noopener">打开本机预览 ↗</a></nav></header>
 <main><article aria-live="polite"><div class="kicker" id="section"></div><h1 id="title"></h1><p id="copytext"></p><aside><b>一起试试</b><span id="task"></span></aside>
 <button id="playfilm">播放 18 秒短片</button><div class="controls"><button id="prev" aria-label="上一页">←</button><small id="number"></small><button id="next" aria-label="下一页">→</button></div></article>
 <figure><a id="full" target="_blank" rel="noopener" style="padding:0"><img id="picture" alt=""></a><figcaption>点图放大　·　左右切换讲解</figcaption></figure></main>
-<footer><div id="tabs"></div><a id="apk" href="../mobile/build/release/StreamReader-test.apk" download>Android 测试包 ↓</a></footer>
+<footer><div id="tabs"></div><a id="apk" href="EXPO.md">安装说明 ↗</a></footer>
 <details><summary>试用后，给编辑部留一条建议</summary><p>以下内容仅供复制，页面不会自动保存或发送。请勿填入私密笔记、邮箱或密码。</p>
-<textarea aria-label="反馈模板">溪水旁 1.1.0（4）
+<textarea aria-label="反馈模板">溪水旁 Expo Preview · 0.1.0
 设备、系统及网络情况
 我在哪一页，点了什么
 原本期待看到什么
@@ -37,12 +37,12 @@ const slides=[
  ['首页','手机-首页','把教会杂志，带在身边。','翻开《溪水旁》，先看看这周的聚会。下滑读一篇本期见证，或从上次停下的那节经文继续。','在首页左右滑动教会插画，点开聚会详情。轻点「溪水旁」回到首页。'],
  ['读刊','期刊与阅读','从一篇见证读起','照片、文字和经文，连着弟兄姊妹的生活。字可以放大，晚上读也可以换成深色。','打开第 85 期《西班牙游记》，点开一张照片。收藏文章，再从「我的」找回它。'],
  ['聆听','手机-聆听','把下一篇留给路上','杂志朗读、主日信息和圣经，放进同一张歌单。下载好的讲道，路上没有网络也能听。','点一段录音旁的「＋」，加入喜欢。试着建一张「通勤」歌单，再选一段主日信息。'],
- ['播放条','播放器收起','收起播放条，继续听','让出页面底部的空间，文字就可以多读几行。锁屏后，用手机的媒体控制暂停和继续。','播放内置《西班牙游记》。点向下箭头，或在曲名上往下滑。点「聆听」的橙色图标恢复。'],
+ ['播放条','播放器收起','收起播放条，继续听','让出页面底部的空间，文字就可以多读几行。锁屏后，用手机的媒体控制暂停和继续。','播放内置《西班牙游记》。点向下箭头收起，再点向上箭头展开。'],
  ['双语','中英文听经','一节中文，一节英文','读诗篇时，可以逐节对照，也能切换国语和英语朗读。高亮会依照录音进度跟随。','进入诗篇 23 篇，打开中英对照。联网切换朗读语言。英文朗读和离线译本文字略有区别。'],
  ['笔记','经文与本机笔记','今天又读到这一节','同一句经文可以留下多次感悟。划线、标记和笔记存在当前设备，分享时由你决定发出哪些文字。','选诗篇 23 篇第 1 节，写两次感悟。在笔记中逐条打开，试试导出。请用测试文字。'],
  ['时间与地点','圣经时空','保罗怎样抵达罗马？','转一转地球，从一次航行读回经文。把地点和时间放在一起，重温使徒的旅程。','在「圣经 → 时间线」选「使徒与教会」，找到「保罗前往罗马」。打开地图、放大，再点经文。'],
  ['平板','平板-首页','围坐一起，读同一篇','把平板转过来，看看堂会消息和本期阅读怎样排在一起。大屏也适合两三个人一同读。','横竖转屏两次，检查插画顶端和人物是否完整，回到竖屏后字号是否恢复。'],
- ['网页','网页-主日信息','把这一期介绍给小组','投影时打开网页，让大家一起选一篇想读的文章。分享结束前，听听大家在哪一步需要帮助。','点右上角「打开应用」。请一位同工独立找到一场聚会或一段主日信息，再用下方的模板记录反馈。']
+ ['网页','网页-主日信息','把这一期介绍给小组','投影时打开网页，让大家一起选一篇想读的文章。分享结束前，听听大家在哪一步需要帮助。','启动 Expo 后点「打开本机预览」，或打开同工提供的测试地址。请一位同工独立找到一场聚会或一段主日信息，再用下方的模板记录反馈。']
 ]
 const el=id=>document.getElementById(id)
 let at=0

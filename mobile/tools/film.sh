@@ -16,8 +16,7 @@ if [[ "${REMIX_ONLY:-0}" != 1 ]]; then
   (cd "$work" && ./film) | ffmpeg -loglevel error -y -f rawvideo -pixel_format bgra -s 1440x810 -framerate 30 -i pipe:0 \
     -an -c:v libx264 -threads 6 -crf 16 -preset veryfast -pix_fmt yuv420p "$work/silent.mp4"
 fi
-track=mobile/build/release/Site/media/welcome.mp3
-[[ -f "$track" ]] || track=mobile/Site/media/welcome.mp3
+track=xishuipang-flat/tts/output/_welcome.mp3
 inputs=(-i "$work/silent.mp4" -i "$track")
 filter='[1:a]asplit=2[v1][v2];[v1]atrim=0:8.25,asetpts=PTS-STARTPTS,afade=t=out:st=8.1:d=0.13[a];[v2]atrim=10.69:16.23,asetpts=PTS-STARTPTS,afade=t=in:d=0.15,afade=t=out:st=5.27:d=0.25[b];[a][b]concat=n=2:v=0:a=1,adelay=3030:all=1,apad=whole_dur=18[voice]'
 filter+=';[voice]aresample=48000,aformat=channel_layouts=stereo,volume=10dB[narration]'

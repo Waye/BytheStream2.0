@@ -4,7 +4,6 @@ set -euo pipefail
 cd "$(dirname "$0")"/..
 export STREAM_RELEASE=1
 node build.cjs
-node tests/session.cjs
 flags=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 name=StreamReader-unsigned
 if [[ -n "${STREAM_APPLE_TEAM:-}" ]]; then

@@ -1,5 +1,3 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")"
-export PATH="/usr/local/bin:/opt/homebrew/bin:$PATH"
-exec node dev.cjs
+exec bash "$(dirname "$0")/../xishuipang-flat/Preview.command" "$@"

@@ -4,7 +4,7 @@
 
 ## 1　编辑同工准备文字
 
-直接解压 StreamReader-Voice.zip，内含 97 篇文章及两份脚本。也可在 Mac 项目根目录运行以下命令重新导出，给配音同工 `handoff/articles.json`。
+直接解压 StreamReader-Expo-Voice.zip，内含 97 篇文章及两份脚本。也可安装前后端开发依赖后，在 Mac 项目根目录运行以下命令重新导出，给配音同工 `handoff/articles.json`。
 
 ```sh
 node mobile/tools/audio.cjs export all
@@ -57,15 +57,18 @@ python "$kit\r2.py" --review "$kit\review" --prefix reader-v1 --upload
 
 仅上传 MP3。相同路径用条件写入防止覆盖，校验远端长度与摘要元数据，成功后在本地输出 published.json。若桶或 SDK 不支持条件写入，停止并检查接口，保留旧版。用真实 HTTPS 链接检查响应 Content-Type、范围请求 206、跳播、拖动和下载。抽查远端文件与原 MP3 的 SHA-256。测试后再切换内容。
 
-## 5　让客户端和服务器读到新录音
+## 5　接入 GraphQL 与客户端
 
-在 Mac 上把 published.json 存于项目外，环境变量中的域名替换为实际受控的媒体域名，前缀要和上传一致。仅本地验证时可临时使用 plan.json，预演地址无法播放。构建会拒绝未审核、正文改变或前缀不一致的条目，并保留两段内置录音。
+先将审核通过的 `published.json` 放在项目外。媒体地址应使用实际 HTTPS 域名，前缀和上传时相同。在安装好开发依赖的仓库根目录执行下列清单检查。
 
 ```sh
-export STREAM_AUDIO_BASE_URL='https://media.example.org/reader-v1'
-export STREAM_AUDIO_STATE="$HOME/StreamReview/published.json"
-cd mobile
-STREAM_RELEASE=1 node build.cjs
+export AUDIO_BASE_URL='https://media.example.org/reader-v1'
+export AUDIO_STATE_PATH="$HOME/StreamReview/published.json"
+node mobile/tools/audio.cjs check
 ```
 
-随后用同一环境重建 Android 与 iOS。服务端另设 AUDIO_BASE_URL 和 AUDIO_STATE_PATH，指向相同前缀及服务端那份已审核清单，重启后查 audioEpisodes。不要将含未审核记录的 state.json 配给服务端。换版使用 reader-v2 等新路径，同时保留旧资源及旧清单。异常时切回旧配置并重建，移除以上两个 STREAM_AUDIO 变量可恢复内置版。
+脚本离线核对随包文章编号、文字摘要、审核状态、相对路径、时长和音频摘要格式。清单只含随包文章时使用。新增期刊需要先同步原稿。用 `plan.json` 可预演格式检查，不能证明对象已经上传。上一步的下载抽查仍然必要。
+
+把同样的变量配置给测试服务器，路径改成服务器上的已审核文件，然后重启。服务端读取指定文件，请勿配置未审核的 `state.json`。从 GraphQL 查询对应期的 `audioEpisodes`，再在 App 刷新这一期并试播、暂停、跳转和下载。变更同一篇音频时换用 reader-v2 等新前缀。保留旧对象和清单，出现问题时恢复旧配置并重启服务。
+
+此导出只读随包原刊，覆盖第 78–85 期。真实库中的新增文章需要另外校对和纳入内容源。仅完成导出不会为第 86 期自动产生录音。

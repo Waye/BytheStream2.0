@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "溪水旁",
+    "name": "溪水旁 Preview",
     "slug": "xishuipang",
     "version": "0.1.0",
     "orientation": "default",
-    "scheme": "xishuipang",
+    "scheme": "stream-preview",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.xishuipang.app",
+      "bundleIdentifier": "com.xishuipang.reader.preview",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio"
@@ -17,14 +17,22 @@
       }
     },
     "android": {
-      "package": "com.xishuipang.app"
+      "package": "com.xishuipang.reader.preview"
     },
     "web": {
       "bundler": "metro",
       "output": "single"
     },
     "plugins": [
-      "expo-router"
-    ]
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "允许溪水旁使用当前位置显示本地天气和日照。"
+        }
+      ]
+    ],
+    "icon": "./assets/stream-icon.png"
   }
 }

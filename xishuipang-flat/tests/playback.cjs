@@ -62,6 +62,7 @@ async function run(){
   response='https://fakefhl.net/file.mp3';await assert.rejects(remote(tracks[2].id))
   response='/audio.mp3';assert.equal(await remote(tracks[2].id),'https://bible.fhl.net/audio.mp3')
   assert.equal(await remote('web-43-3'),'https://ebible.org/eng-web/audio/43_John/0999%20John-Chapter%20Three.mp3')
+  mocks['./offline']=load('scripture/offline')
   const storage=load('scripture/storage')
   await Promise.all(tracks.flatMap(t=>[storage.changeDownload(t.id),storage.changeDownload(t.id)]))
   assert.equal(downloads,4);assert.equal(storage.useDownloads.getState().ids.length,4)
@@ -105,12 +106,19 @@ async function run(){
    assert.equal(s.getState().audioPosition,43)
    assert(s.getState().playing)
    s.getState().togglePlay();assert(!state.playing)
+   engine.setOptions({rate:1.5,shuffle:false,repeat:0,sleep:0})
+   await delay()
+   assert.equal(playlist.rate,1.5)
+   s.getState().next()
+   await delay();await delay()
+   assert.equal(state.id,tracks[3].id)
+   assert.equal(playlist.rate,1)
    await s.getState().toggleFavAudio(tracks[0])
    await restored.changeDownload(tracks[0].id,true)
    assert(s.getState().favAudioIds.has(tracks[0].id))
    assert.equal(restored.useDownloads.getState().ids.length,3)
    assert.equal((await files.readDirectoryAsync(root+'/stream-audio')).length,3)
-   console.log('PASS: MP3, M4A, Mandarin, English, invalid media, duplicate downloads, offline restart, 100 switches, remote skip, pause, resume, seek, favorites retained')
+   console.log('PASS: MP3, M4A, Mandarin, English, invalid media, duplicate downloads, offline restart, 100 switches, remote skip, speed reset, pause, resume, seek, favorites retained')
   } finally {stop()}
  } finally { await fs.rm(root,{recursive:true,force:true}) }
 }

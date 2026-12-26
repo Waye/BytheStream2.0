@@ -1,10 +1,8 @@
-// Render film plates from the same page model as the app. No remote calls.
+// Frozen demo stills. Replace them with reviewed, anonymized screenshots for a new film.
 const fs=require('node:fs'),cp=require('node:child_process'),path=require('node:path')
 const kit=path.resolve(__dirname,'../build/film')
 fs.mkdirSync(kit,{recursive:true})
 fs.copyFileSync(path.resolve(__dirname,'../store/play-icon.png'),path.join(kit,'icon.png'))
-process.chdir(path.resolve(__dirname,'../../design/stream-05'))
-const {compose,node4,init4,db}=require(path.resolve('source/shared.cjs'))
 const navy='#0b192d',paper='#fbefdc',coral='#fa6234',muted='#526771'
 function png(name,w,h,body,k=1){
  const xml='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+body+'</svg>'
@@ -13,28 +11,9 @@ function png(name,w,h,body,k=1){
 }
 const label=(x,y,t,size,color=navy,font='PingFang SC',weight=500,space=0)=>'<text x="'+x+'" y="'+y+'" font-family="'+font+'" font-size="'+size+'" fill="'+color+'" font-weight="'+weight+'" letter-spacing="'+space+'">'+t+'</text>'
 const line=(x,y,w,h,color)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+color+'"/>'
-let seq=0
-function shot(id,page,W,H,opts={}){
- const S={...init4(new Date('2026-12-23T15:00Z'),'America/Toronto'),page,fav:[],showMini:false,news:1,playing:false,current:'welcome',audioTab:0,weather:'clear',mode:'demo',lightMode:'morning',placeName:'多伦多',...opts}
- const m=compose(S,db,W,H)
- function region(items,x,y,w,h,d=0){
-  const a='f'+seq++
-  return '<g transform="translate('+x+' '+y+')"><clipPath id="'+a+'"><rect width="'+w+'" height="'+h+'"/></clipPath><g clip-path="url(#'+a+')"><g transform="translate(0 '+(-d)+')">'+items.map(e=>node4(e,db,false)).join('')+'</g></g></g>'
- }
- const b=line(0,0,W,H,m.paper)+region(m.main,m.rail,m.topH,m.area,H-m.topH-m.footH,opts.scroll||0)+region(m.sidebar,0,0,m.rail,H)+region(m.head,m.rail,0,m.area,m.topH)+region(m.foot,0,H-m.footH,W,m.footH)
- png(id,W,H,b,W<500?2:1)
- console.log(id,m.paper,[...m.main,...m.foot].filter(o=>['play:welcome','pause','foldMini','history','atlas','audioTab:0','collect:welcome','track:welcome'].includes(o.act)).map(o=>[o.act,Math.round(o.x+o.w/2),Math.round(o.y+o.h/2+(m.foot.includes(o)?H-m.footH:m.topH))]))
+for(const name of 'home shelf listen live reading fold tablet web sermon'.split(' ')){
+ fs.copyFileSync(path.join(__dirname,'film',name+'.png'),path.join(kit,name+'.png'))
 }
-shot('home','home',390,844,{news:0})
-shot('shelf','shelf',390,844)
-shot('listen','listen',390,844)
-const playing={playing:true,recent:['welcome'],showMini:true,elapsed:1}
-shot('live','listen',390,844,playing)
-shot('reading','study',390,844,{...playing,parallel:true})
-shot('fold','study',390,844,{...playing,miniFolded:true,parallel:true})
-shot('tablet','study',834,1106,{parallel:true})
-shot('web','home',1400,906,{news:1})
-shot('sermon','listen',1400,906,{audioTab:1})
 for(const [src,name] of [['history','history'],['paul','atlas']]){
  const map=path.join(__dirname,'film',src+'.svg')
  cp.execFileSync('rsvg-convert',[map,'-o',path.join(kit,name+'.png')],{env:{...process.env,XDG_CACHE_HOME:'/tmp/bts-font'}})

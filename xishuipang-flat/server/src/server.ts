@@ -11,6 +11,8 @@ declare module 'mercurius' {
   interface MercuriusContext {
     loaders: ReturnType<typeof createLoaders>;
     userId?: number;
+    accounts: boolean;
+    ip: string;
   }
 }
 
@@ -43,6 +45,7 @@ export async function createServer(accounts = false, logger = true) {
       return {
         loaders: createLoaders(),
         userId: payload?.userId,
+        accounts, ip: req.ip,
       };
     },
   });

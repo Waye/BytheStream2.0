@@ -11,7 +11,7 @@ interface Session {
   state(): Promise<string>
   session(): Promise<string>
 }
-type Status = {token:string,id:string,playing:boolean,loading:boolean,error:string,position:number,duration:number}
+type Status = {rate?:number,token:string,id:string,playing:boolean,loading:boolean,error:string,position:number,duration:number}
 const native = Platform.OS === 'web' ? null : requireOptionalNativeModule<Session>('StreamPlayback')
 const webMedia = () => Platform.OS === 'web' && typeof navigator !== 'undefined' ? navigator.mediaSession : undefined
 const get = store.getState
@@ -20,6 +20,15 @@ let sound: Audio.Sound | undefined
 let objectURL = ''
 let generation = 0, queueRevision = 0, mirror = false, token = '', loaded = '', reading = false
 let requested = 0
+type Options={rate:number,shuffle:boolean,repeat:number,sleep:number}
+let opts:Options={rate:1,shuffle:false,repeat:0,sleep:0}
+let resume=(id:string)=>0
+export function setOptions(values:Options){
+  opts=values
+  if(!loaded)return
+  if(native)updateQueue().catch(()=>{})
+  else sound?.setRateAsync(opts.rate,true).catch(()=>{})
+}
 const resolved = new Map<string, string>()
 function reflect(values:Partial<ReturnType<typeof get>>) {
   mirror = true
@@ -30,11 +39,20 @@ function failure(message = '暂时无法播放，请检查网络或下载后重�
   reflect({playing:false,audioLoading:false,audioError:message})
 }
 async function source(t:ContentItem) {
+  if(t.id==='welcome'||t.id==='85:11_li_s'){
+    const {Asset}=require('expo-asset') as typeof import('expo-asset')
+    const {art}=require('../../src/generated/art') as typeof import('../../src/generated/art')
+    const asset=Asset.fromModule(art[t.id])
+    if(Platform.OS==='web')return asset.uri
+    const {localUri}=await asset.downloadAsync()
+    if(!localUri)throw Error('未能读取随包音频')
+    return localUri
+  }
   if (itemFor(t.id)) return playbackURL(t.id)
   const id = t.id.includes(':') ? t.id : t.volume + ':' + t.id
-  const {data} = await apolloClient.query({query:GET_AUDIO_EPISODE,variables:{id},fetchPolicy:'cache-first'})
+  const {data} = await apolloClient.query({query:GET_AUDIO_EPISODE,variables:{id},fetchPolicy:'no-cache'})
   const url: string | undefined = data?.audioEpisode?.streamUrl
-  if (!url) throw Error('暂无音频')
+  if (!url || !url.startsWith('https://')) throw Error('暂无音频')
   return url
 }
 function entry(t:ContentItem,url:string) {
@@ -50,8 +68,10 @@ async function updateQueue() {
   const order = queue.map((_,i)=>i).sort((a,b)=>Math.abs(a-index)-Math.abs(b-index))
   async function flush() {
     if (key===token && revision===queueRevision)
-      await native?.send('queue', JSON.stringify({token:key,items,index}))
+      await native?.send('queue', JSON.stringify({token:key,items,index,...opts}))
   }
+  // Apply speed, repeat and sleep immediately, even if upcoming tracks need a remote lookup.
+  if(items.some(t=>!t.url))await flush()
   for (let i=0; i<order.length; i+=3) {
     if (key!==token || revision!==queueRevision) return
     await Promise.all(order.slice(i,i+3).map(async j=>{
@@ -101,7 +121,7 @@ async function load(t:ContentItem) {
   token = Date.now() + '-' + seq
   loaded = ''
   unloadFallback()
-  reflect({audioPosition:0,audioDuration:0,audioLoading:true,audioError:null})
+  reflect({audioPosition:resume(t.id),audioDuration:0,audioLoading:true,audioError:null})
   try {
     if (native && previous) await native.send('pause','')
     if (seq!==generation) return
@@ -112,7 +132,7 @@ async function load(t:ContentItem) {
     }
     if (native) {
       requested = Date.now()
-      await native.send('load',JSON.stringify({token,index:0,items:[entry(t,uri)]}))
+      await native.send('load',JSON.stringify({token,index:0,items:[entry(t,uri)],position:resume(t.id),...opts}))
       if (seq!==generation) return
       loaded = t.id
       resolved.set(t.id,uri)
@@ -120,7 +140,7 @@ async function load(t:ContentItem) {
     } else {
       if (uri.startsWith('blob:')) objectURL = uri
       if (Platform.OS !== 'web') await Audio.setAudioModeAsync({playsInSilentModeIOS:true,staysActiveInBackground:true,shouldDuckAndroid:false})
-      const result = await Audio.Sound.createAsync({uri},{shouldPlay:false,progressUpdateIntervalMillis:300}, s=>{
+      const result = await Audio.Sound.createAsync({uri},{shouldPlay:false,progressUpdateIntervalMillis:300,positionMillis:resume(t.id)*1000,rate:opts.rate,shouldCorrectPitch:true}, s=>{
         if (seq!==generation) return
         if (!s.isLoaded) { if(s.error) failure(); return }
         const seconds = s.positionMillis/1000, total = (s.durationMillis||0)/1000
@@ -128,10 +148,13 @@ async function load(t:ContentItem) {
         const m = webMedia()
         if (m && total>0 && isFinite(total)) try {
           m.playbackState = s.isPlaying ? 'playing' : 'paused'
-          m.setPositionState({duration:total,position:Math.min(seconds,total),playbackRate:1})
+          m.setPositionState({duration:total,position:Math.min(seconds,total),playbackRate:opts.rate})
         } catch {}
         if (s.didJustFinish) {
-          if (get().currentIdx+1<get().queue.length) get().next()
+          if(opts.repeat===2 || (opts.repeat===1 && get().queue.length===1))sound?.replayAsync().catch(()=>failure())
+          else if(opts.shuffle && get().queue.length>1)store.setState({currentIdx:(get().currentIdx+1+Math.floor(Math.random()*(get().queue.length-1)))%get().queue.length})
+          else if (get().currentIdx+1<get().queue.length) get().next()
+          else if(opts.repeat===1)store.setState({currentIdx:0})
           else { reflect({playing:false}); seek(0) }
         }
       })
@@ -189,9 +212,12 @@ async function attachSession() {
   for(const item of s.items)if(item.url)resolved.set(item.id,item.url)
   reflect({queue,currentIdx,playing:s.playing,audioLoading:s.loading,audioPosition:s.position,
     audioDuration:s.duration,audioError:s.error||null})
+  return s.rate
 }
-export function connectPlayer() {
-  attachSession().catch(()=>{})
+export function connectPlayer(saved?:(id:string)=>number, onAttach?:(rate?:number)=>void) {
+  if(saved)resume=saved
+  let disposed=false
+  attachSession().catch(()=>undefined).then(rate=>{if(!disposed)onAttach?.(rate)})
   const unsub = store.subscribe((s,p)=>{
     if (mirror) return
     const t = s.queue[s.currentIdx], prev = p.queue[p.currentIdx]
@@ -206,12 +232,13 @@ export function connectPlayer() {
       return
     }
     if (t.id!==prev?.id || s.playing!==p.playing) {
+      if(prev&&prev.id!==t.id) opts={...opts,rate:1}
       if (s.playing && loaded!==t.id) { load(t);return }
       if (!loaded || t.id!==loaded) {
         ++generation; loaded=''
         unloadFallback()
         native?.send('stop','').catch(()=>{})
-        reflect({audioLoading:false,audioPosition:0,audioDuration:0})
+        reflect({audioLoading:false,audioPosition:resume(t.id),audioDuration:0})
         return
       }
       if (native) {
@@ -229,5 +256,5 @@ export function connectPlayer() {
   }})
   const timer = native ? setInterval(refresh,400) : undefined
   const sub = AppState.addEventListener('change', state=>{if(state==='active')refresh()})
-  return () => {unsub();downloads();sub.remove();if(timer)clearInterval(timer);unloadFallback()}
+  return () => {disposed=true;unsub();downloads();sub.remove();if(timer)clearInterval(timer);if(!native){++generation;loaded='';unloadFallback()}}
 }

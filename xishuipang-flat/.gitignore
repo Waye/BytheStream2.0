@@ -4,5 +4,13 @@ dist/
 .DS_Store
 *.log
 tts/.env
-tts/.venv/tts/output/state.json
+tts/.venv/
+tts/output/
+.gradle/
+modules/*/android/build/
+modules/*/android/.cxx/
 .env
+
+/ios/
+/android/
+/src/generated/

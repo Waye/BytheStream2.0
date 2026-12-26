@@ -1,4 +1,10 @@
-# 溪水旁 TTS 批处理
+# 溪水旁有声期刊
+
+当前内测流程使用 RTX 5070 上的 IndexTTS。请先读[导出、审听、Cloudflare R2 和 GraphQL 操作说明](../../docs/TTS.md)。`scripts/stream_index.py` 用于生成与人工审核，`scripts/r2.py` 默认只生成上传计划。不要直接同步整个输出目录。
+
+## 早期 MeloTTS 实验记录
+
+以下历史记录供维护原实验使用。当前交付只上传经审核的 MP3，禁止将测试状态文件及未审音频对外分发。
 
 本地 Mac M1 Pro 用 **MeloTTS** 给 MongoDB 里的文章批量生成 MP3。
 先 localhost 跑通 → 以后上传 **Cloudflare R2**（免费 10GB + 零出站费）。

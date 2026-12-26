@@ -19,7 +19,9 @@
   },
   "include": [
     "app/**/*",
-    "lib/**/*"
+    "lib/**/*",
+    "src/**/*",
+    "scripts/globe.ts"
   ],
   "extends": "expo/tsconfig.base"
 }
