@@ -110,6 +110,26 @@ export const LOGIN_WITH_FACEBOOK = gql`
   ${USER_FIELDS}
 `;
 
+export const LOGIN_METHODS = gql`
+  query LoginMethods { loginMethods }
+`;
+
+export const REQUEST_EMAIL_CODE = gql`
+  mutation RequestEmailCode($email: String!) {
+    requestEmailCode(email: $email)
+  }
+`;
+
+export const LOGIN_WITH_EMAIL = gql`
+  mutation LoginWithEmail($email: String!, $code: String!) {
+    loginWithEmail(email: $email, code: $code) {
+      token
+      user { ...UserFields }
+    }
+  }
+  ${USER_FIELDS}
+`;
+
 export const LOGIN_OR_REGISTER = gql`
   mutation LoginOrRegister($email: String!, $name: String) {
     loginOrRegister(email: $email, name: $name) {

@@ -5,6 +5,7 @@ import { Frame, Heading, Field, T, Btn, themes, wrap, go } from '../ui'
 import { change, usePrefs } from '../personal/state'
 import { Weather } from '../personal/model'
 import { useCatalog } from '../data'
+import { useAccount } from '../account'
 const conditions: [Weather, string][] = [
   ['clock', '设备时间'],
   ['toronto', '多伦多'],
@@ -20,6 +21,7 @@ export default function Settings() {
     [name, set] = useState(s.deviceLabel),
     [message, msg] = useState('')
   const { status, volumes } = useCatalog()
+  const user = useAccount((s) => s.user)
   async function choose(weatherSource: Weather) {
     msg('')
     if (weatherSource === 'local') {
@@ -85,7 +87,8 @@ export default function Settings() {
         text={s.preferOffline ? '仅随包期刊' : '优先联网读取'}
         onPress={() => change({ preferOffline: !s.preferOffline })}
       />
-      <T muted>当前使用本机访客。Google、Facebook 和邮箱登录等待更新服务配置。</T>
+      <Heading title="账号" />
+      <Btn icon="user" text={user ? '我的账号' : '用户登录'} onPress={() => go('login')} />
     </Frame>
   )
 }

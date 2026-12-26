@@ -2,9 +2,13 @@ import React from 'react'
 import { View, ScrollView } from 'react-native'
 import { T, Tap, Pic, Heading, Rule, Panel, Btn, row, flex, go } from './ui'
 import { news, ArticleRow } from './magazine'
-import { usePrefs } from './personal/state'
+import { usePrefs, useSession } from './personal/state'
 import { resolve } from './data'
+import { useAccount, checkSession } from './account'
 export function Profile() {
+  const user = useAccount((s) => s.user)
+  const visible = useSession((s) => s.tab === 4)
+  React.useEffect(() => { if (visible) void checkSession() }, [visible])
   const device = usePrefs((s) => s.deviceLabel),
     fav = usePrefs((s) => s.fav),
     notes = usePrefs((s) => s.notes.length)
@@ -17,12 +21,12 @@ export function Profile() {
             <Pic source={require('../assets/stream-icon.png')} ratio={1} />
           </View>
           <View style={flex}>
-            <T title size={25}>
-              溪畔读者
+            <T title size={23} lines={1} plain={!!user}>
+              {user?.name || user?.email || '溪畔读者'}
             </T>
-            <T muted>本机访客 · {device}</T>
+            <T muted size={14}>{user?.provider || '本机访客'} · {device}</T>
           </View>
-          <Btn icon="settings" label="个人设置" onPress={() => go('settings')} />
+          <Btn solid={!user} text={user ? '我的账号' : '登录'} onPress={() => go('login')} />
         </View>
         <View style={{ gap: 4 }}>
           <Rule />

@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { createServer } from './server.js';
 import { connectMongo, closeMongo, col } from './db.js';
 import { initAudioState } from './audio.js';
+import { emailEnabled, ensureEmailIndexes } from './email.js';
 import { initCache } from './cache.js';
 async function ensureIndexes() {
   // Users: provider+providerId 唯一（仅 providerId 存在时生效，兼容 email-only 老数据）
@@ -32,6 +33,7 @@ async function main() {
   if (accounts) {
     if ((process.env.JWT_SECRET || '').length < 32) throw new Error('Configure JWT_SECRET first');
     await ensureIndexes();
+    if (emailEnabled()) await ensureEmailIndexes();
   }
 
   // ---- Fastify ----

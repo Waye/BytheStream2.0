@@ -18,27 +18,20 @@ const DEV_URL =
 const configured = process.env.EXPO_PUBLIC_GRAPHQL_URL?.trim()
 export const API_URL = configured && (/^https:\/\/[^@\s?#]+\/graphql$/.test(configured) || (__DEV__ && /^http:\/\/[^@\s?#]+\/graphql$/.test(configured))) ? configured : __DEV__ && !configured ? DEV_URL : ''
 
-export const TOKEN_KEY = 'xsp_auth_token';
+export const accountsEnabled = process.env.EXPO_PUBLIC_ACCOUNTS === 'true' && API_URL.startsWith('https://')
+export const TOKEN_KEY = 'xsp_auth_token:' + API_URL;
 const CACHE_KEY = 'xsp_apollo_cache:' + API_URL;
 
 let cachedToken: string | null = null;
 
-export async function loadStoredToken(): Promise<string | null> {
-  if (cachedToken) return cachedToken;
-  try {
-    cachedToken = await AsyncStorage.getItem(TOKEN_KEY);
-    return cachedToken;
-  } catch {
-    return null;
-  }
+// Preview sessions end with the JS process. Never put bearer tokens in the
+// exported reader profile, persisted Apollo cache or unencrypted AsyncStorage.
+export async function loadStoredToken() {
+  return cachedToken;
 }
 
 export async function setAuthToken(token: string | null) {
   cachedToken = token;
-  try {
-    if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
-    else await AsyncStorage.removeItem(TOKEN_KEY);
-  } catch {}
 }
 
 const httpLink = new HttpLink({uri:API_URL,fetch:async(uri,options)=>{
@@ -54,7 +47,7 @@ const httpLink = new HttpLink({uri:API_URL,fetch:async(uri,options)=>{
 }});
 
 const authLink = setContext(async (_operation, { headers }) => {
-  const token = process.env.EXPO_PUBLIC_ACCOUNTS === 'true' && API_URL.startsWith('https://') ? await loadStoredToken() : null;
+  const token = accountsEnabled ? cachedToken : null;
   return {
     headers: {
       ...(headers || {}),

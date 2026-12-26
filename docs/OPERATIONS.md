@@ -96,10 +96,18 @@ curl -fsS http://127.0.0.1:4000/graphql -H 'Content-Type: application/json' \
 | --- | --- | --- |
 | Google | 原凭据已过期 | 按平台重建 OAuth 客户端、回调及 Android 证书指纹。后端配置 GOOGLE_CLIENT_IDS，校验受众、身份、取消与过期。 |
 | Facebook | 原凭据已过期 | 更新应用凭据、回调、测试账号和数据删除入口。在服务端配置 FACEBOOK_APP_ID、FACEBOOK_APP_SECRET。 |
-| Email | 原邮件凭据已过期 | 更换邮件服务密钥，确认发件人域名和模板。实现一次性、短时有效的验证码或链接并限流，校验成功后签发会话。旧 loginOrRegister 仅限显式测试，禁止作为真实认证。 |
+| Email | 原邮件凭据已过期 | 接入下方邮件投递接口，确认发件人域名、模板和实测收信。验证码限时与限流逻辑已接入。旧 loginOrRegister 仅限显式测试，禁止作为真实认证。 |
 | 会话和数据 | 访客模式，默认无 GraphQL Mutation | 真实账号恢复前补齐客户端授权回调、安全存储、刷新与撤销、注销和删除账号。JWT_SECRET 由服务端密钥管理器生成与轮换。读经感悟保持本机保存。 |
 
-新版只保留入口与说明，**只更换密钥不能自动恢复登录**。待后端和原生登录均完成并验收后再评估开启 ENABLE_AUTH。确认是否需提供符合 Apple 审核要求的等效登录选项。不要将用户邮箱、令牌或私密笔记写入测试报告。参考 [Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server) 和 [Apple 审核指南](https://developer.apple.com/app-store/review/guidelines/)。
+Expo 版可以从「我的 → 登录」进入。Google、Facebook、邮箱在没有配置时保持可见，显示未开放提示。旧 WebView 版仍仅保留入口和说明。
+
+1. MongoDB 只读演示环境保持不变。请在独立 HTTPS 测试环境配置 `ENABLE_AUTH=true` 和独立的强随机 `JWT_SECRET`（至少 32 个字符）。账号服务需要读写 Users、Favorites 和验证码限流集合并创建索引。先在无生产数据的测试库执行 `npm run build && npm start`。只读脚本不会开启登录功能。
+2. Expo 客户端设置 `EXPO_PUBLIC_GRAPHQL_URL` 指向 HTTPS 地址的 `/graphql`，并设置 `EXPO_PUBLIC_ACCOUNTS=true`。为各端分别提供 `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`、`EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID`、`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` 和 `EXPO_PUBLIC_FACEBOOK_APP_ID`。客户端不放私钥。更新原生授权回调和 URL Scheme 后重新构建并验证返回 App，Facebook 原生默认使用 `fb<应用ID>://authorize`。测试拒绝授权、过期、离线和重新登录。本机默认配置下无需这些值。
+3. 邮箱投递使用自有 HTTPS 网关。仅在服务端配置 `EMAIL_DELIVERY_URL` 和 `EMAIL_DELIVERY_KEY`。网关接受带 Bearer 认证的 POST，JSON 字段为 `to`、`code` 和 `expiresInSeconds`，受理成功返回 2xx。网关负责邮件模板和实际投递，请勿记录验证码。验证码有效期 5 分钟，每个验证码最多尝试 5 次，未消费时重发间隔 60 秒。每个来源 IP 每 10 分钟时段最多请求 10 次，使用反向代理时需验收客户端 IP 识别。
+4. 登录成功返回首页。预览版只在内存中保留本次会话，关闭进程或重载网页需重新登录。退出会清除客户端会话，服务端令牌撤销仍待接入。相同邮箱的不同登录方式不自动合并，历史无 providerId 的账号需单独核对归属。本机笔记、收藏与歌单不上传，同一设备上的不同账号共用这份本机资料。
+5. 在 `xishuipang-flat/server` 执行 `npm run build && node test-accounts.mjs`。用模拟的登录平台、邮件网关和数据库检查 GraphQL，不会真实发信。需要完成真机回调及真实邮箱收信后再考虑对外开放。
+
+确认是否需提供符合 Apple 审核要求的等效登录选项。不要将用户邮箱、令牌或私密笔记写入测试报告。参考 [Google OAuth](https://developers.google.com/identity/protocols/oauth2/web-server) 和 [Apple 审核指南](https://developer.apple.com/app-store/review/guidelines/)。
 
 **交接安全**　历史开发仓库中曾跟踪环境备份。先由数据库管理员轮换旧凭据，核对访问记录和权限，另行处理 Git 历史及备份副本。仅分发按清单生成的内部压缩包。不要分享整个旧仓库。勿复制个人签名、调试私钥、.env、数据库地址或带密钥的终端截图。
 

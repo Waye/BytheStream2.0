@@ -26,6 +26,20 @@ bash ~/Desktop/BytheStream2.0/xishuipang-flat/OPPO.command
 
 脚本仅在检测到一台已授权的 OPPO USB 设备时继续。它安装 arm64 调试包，用 ADB 将 8081、4000 转回 Mac，再打开 Preview。重新连接 USB 后如有需要可重新执行。平板自检曾报告无马达，检查按钮动画和跟手滑动即可。
 
+脚本通过 ADB 的 USB 选择器识别设备，并等待授权最多 40 秒。它会区分未连接、未授权、离线、多设备和安装失败。USB 重新接入后请保持屏幕解锁，必要时选择「文件传输」。
+
+需要请同工检查画面时，先全屏打开溪水旁 Preview，关闭通知和浮窗，避开私人笔记与验证码，再在 Mac 终端执行以下命令。
+
+```bash
+bash ~/Desktop/BytheStream2.0/xishuipang-flat/Check-OPPO.command
+```
+
+此脚本仅检查 USB、安装状态、端口转发和 Metro 服务。确认 Preview 位于前台后，保存一张设备全屏截图到 `.expo/build/oppo-preview.png`。本机日志为 `.expo/build/oppo-check.log`。不录屏、不上传，下次运行会替换上一次截图。端口正常不代表应用已完成加载，请同时核对实际画面。
+
+### 账号入口
+
+「我的 → 登录」和「个人设置 → 用户登录」进入同一页面。预览默认只读，Google、Facebook 和邮箱显示锁形图标，可查看未开放提示，再选择继续以访客身份阅读。登录服务开启后按[账号与密钥待办](OPERATIONS.md#四账号与密钥待办)验证授权、验证码与退出。本机笔记、歌单及收藏始终随设备保存，退出账号不会清除这些记录。
+
 ### iPhone 与 iPad 真机
 
 预览标识为 `com.xishuipang.reader.preview`。模拟器包不能装入真机。在 Xcode 中打开 `ios/Preview.xcworkspace`，选择 Preview 和目标设备。由有权限的开发者确认 Team 和签名，保持旧 App 标识不变。真机无法通过自己的 127.0.0.1 连接 Mac。连接可信局域网，用测试用 HTTPS GraphQL 服务地址启动独立 Metro，或直接测试随包内容。
@@ -88,7 +102,8 @@ bash Preview.command
 ```bash
 npm run reader:prepare
 npm run typecheck
-(cd server && npm run test:reader && node test-cache.mjs)
+(cd server && npm run test:reader && node test-cache.mjs && node test-accounts.mjs)
+bash tests/oppo.sh
 npm run reader:test
 node tests/playback.cjs
 ./node_modules/.bin/expo export --platform all --max-workers 2 --output-dir .expo/out

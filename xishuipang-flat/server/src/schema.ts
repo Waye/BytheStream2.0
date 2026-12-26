@@ -43,7 +43,7 @@ export const typeDefs = /* GraphQL */ `
     createdAt: String
   }
 
-  "登录 / 注册返回：JWT 给前端 AsyncStorage 存着，之后走 Authorization: Bearer"
+  "登录 / 注册返回：预览版只在内存持有 JWT，之后走 Authorization: Bearer"
   type AuthPayload {
     token: String!
     user: User!
@@ -95,6 +95,7 @@ export const typeDefs = /* GraphQL */ `
 
     "当前登录用户（未登录返回 null）"
     me: User
+    loginMethods: [AuthProvider!]!
 
     "我的文章收藏（按加入时间倒序）。未登录返回空数组。"
     myFavorites: [Favorite!]!
@@ -111,7 +112,10 @@ export const typeDefs = /* GraphQL */ `
     "Facebook 登录 — 前端拿到 accessToken 传上来，后端调 Graph API 验证"
     loginWithFacebook(accessToken: String!): AuthPayload!
 
-    "邮箱快速登录 — 开发期 / 降级方案，无密码（生产建议换 magic link）"
+    requestEmailCode(email: String!): Boolean!
+    loginWithEmail(email: String!, code: String!): AuthPayload!
+
+    "仅保留给隔离的旧版测试，正式服务禁止此入口"
     loginOrRegister(email: String!, name: String): AuthPayload!
 
     "登出（前端丢 token 即可；此接口用于未来 token 黑名单）"

@@ -9,6 +9,8 @@ export default function About() {
         溪水旁 · By the Stream
       </T>
       <T>多伦多华人福音堂教会杂志</T>
+      <Heading title="可选登录" />
+      <T>登录时，账号服务会接收所选服务提供的身份标识、邮箱和可用的个人资料。邮箱登录还会将邮箱地址交给邮件服务发送验证码。登录凭证仅用于本次会话。退出账号不会清除本机阅读资料。</T>
       {privacy.map((s) => (
         <React.Fragment key={s.title}>
           <Heading title={s.title} />
